@@ -264,11 +264,12 @@ pixels behind the bar or the rail matched the screen's background exactly, and t
 **The launcher icon is generated.** `store/scripts/icon.py` holds its shapes, a gold coin with a
 raised question mark on the `seed` periwinkle, and writes every copy: the vector foreground and
 monochrome layers, the debug band, the main screen's placeholder coin, the coin's size for the
-splash, the Play Store icon, the coin on the feature graphic and the promo video's logo. Change the script and rerun it rather than editing any of those, and
-`store/README.md` says what each is for. It redraws the raster icon the app shipped until November
-2026 in the same palette and outline. The question mark is the launcher icon and the main screen's
-placeholder both, so the icon the user taps, the splash screen and the screen it opens on all show
-one coin; see **Opening the app** below. It replaced a modern dollar sign, before that icon ever
+splash, the Play Store icon, the coin on the feature graphic, and the promo video's logo and
+placeholder. Change the script and rerun it rather than editing any of those, and `store/README.md`
+says what each is for. It redraws the raster icon the app shipped until November 2026 in the same
+palette and outline. The question-mark coin is both the launcher icon and the main screen's
+placeholder, so the icon the user taps, the splash screen and the screen it opens on all show one
+coin; see **Opening the app** below. It replaced a modern dollar sign, before that icon ever
 shipped. Its hook is that dollar sign's upper bowl mirrored, with the same 35° cut on its open end,
 the same stroke and the same raised shadow. The coin is shaded with linear and radial gradients, lit
 from the top left: a flat rim band with a slight bevel at each edge, a domed face and an embossed
@@ -833,7 +834,8 @@ changing it. Three things in the app reach into it, and nothing fails when they 
 - Its end card says "Free. No ads. No tracking. Open source." Adding an ad or analytics SDK, or
   the `INTERNET` permission, means re-checking that line.
 
-Its logo is `promo/logo.png`, the icon's foreground, which `store/scripts/icon.py` writes along with
+Its logo is `promo/logo.png`, the icon's foreground, and its main screen opens on
+`promo/placeholder.png`, the icon's coin, both of which `store/scripts/icon.py` writes along with
 the app's icon. It also reaches back the other way: the app's five `res/raw` sounds are rendered by
 `promo/sounds.mjs`, and the video's flip whir and landing ting are the app's `spin` and `coin`. Its
 record fanfare is only the ting and opening call of the app's `streak` (`shortFanfare`): the full

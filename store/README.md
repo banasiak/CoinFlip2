@@ -150,6 +150,7 @@ standard library. It writes every copy of it, so none of them is edited by hand:
 - `feature_graphic.png`, with the coin painted onto `feature_graphic_background.png` at the size and
   place of the coin already there
 - `promo/logo.png`, the foreground alone, which the promo video draws as its logo
+- `promo/placeholder.png`, the coin alone at 400px, which the promo video's main screen opens on
 
 `feature_graphic_background.png` is the banner before the redrawn coin, with the raster coin it
 replaced still on it. Nothing else holds the photograph behind the coin, so keep it. The new coin
