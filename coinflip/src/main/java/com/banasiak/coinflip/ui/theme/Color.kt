@@ -4,6 +4,7 @@ import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
+import com.banasiak.coinflip.common.Coin
 import com.banasiak.coinflip.common.CustomCoin
 
 val md_theme_light_primary = Color(0xFF5455A9)
@@ -71,9 +72,9 @@ val md_theme_dark_scrim = Color(0xFF000000)
 val seed = Color(0xFF6667AB)
 
 /**
- * The color the app gives heads wherever it names that face: the main screen's result and count,
- * the custom coin's rim and its dialogs, and the Diagnostics cards. Every one of those reads it from
- * here, so a face is never drawn in two colors.
+ * The color the app gives heads wherever it names that face: the main screen's result, count and
+ * Current Streak section, the custom coin's rim and its dialogs, and the Diagnostics cards. Every
+ * one of those reads it from here, so a face is never drawn in two colors.
  */
 val ColorScheme.headsColor: Color get() = secondary
 
@@ -87,6 +88,15 @@ val ColorScheme.tailsColor: Color get() = tertiary
  * it from here.
  */
 val ColorScheme.cardColor: Color get() = surfaceVariant
+
+/** This face's color, [headsColor] or [tailsColor], from the current theme; `primary` for no face. */
+@Composable
+fun Coin.Value.faceColor(): Color =
+  when (this) {
+    Coin.Value.HEADS -> MaterialTheme.colorScheme.headsColor
+    Coin.Value.TAILS -> MaterialTheme.colorScheme.tailsColor
+    Coin.Value.UNKNOWN -> MaterialTheme.colorScheme.primary
+  }
 
 /** This face's color, [headsColor] or [tailsColor], from the current theme. */
 @Composable

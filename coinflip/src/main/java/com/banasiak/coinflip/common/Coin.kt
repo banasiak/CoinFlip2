@@ -36,9 +36,12 @@ class Coin @Inject constructor(
     return Result(next, permutation(current, next), next.customLabel(settings))
   }
 
-  /** Puts the coin back on [value], the face the screen is showing. [Value.UNKNOWN] is a no-op: nothing is on screen to agree with. */
+  /**
+   * Puts the coin back on [value], the face the screen is showing, which the next flip's animation
+   * starts from. [Value.UNKNOWN] is the placeholder coin, which the flip turns away from into a face.
+   */
   fun restoreFace(value: Value) {
-    if (value != Value.UNKNOWN) currentValue = value
+    currentValue = value
   }
 
   fun isSecure(): Boolean = random.useSecureRandom
@@ -49,6 +52,8 @@ class Coin @Inject constructor(
       current == Value.HEADS && next == Value.TAILS -> AnimationHelper.Permutation.HEADS_TAILS
       current == Value.TAILS && next == Value.HEADS -> AnimationHelper.Permutation.TAILS_HEADS
       current == Value.TAILS && next == Value.TAILS -> AnimationHelper.Permutation.TAILS_TAILS
+      current == Value.UNKNOWN && next == Value.HEADS -> AnimationHelper.Permutation.UNKNOWN_HEADS
+      current == Value.UNKNOWN && next == Value.TAILS -> AnimationHelper.Permutation.UNKNOWN_TAILS
       else -> AnimationHelper.Permutation.UNKNOWN
     }
 

@@ -20,6 +20,7 @@ import io.mockk.every
 import io.mockk.mockk
 import io.mockk.verify
 import io.mockk.verifyOrder
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.test.advanceTimeBy
@@ -52,6 +53,20 @@ class MainViewModelTests {
       drawsAt != null
     }
     return animation
+  }
+
+  /**
+   * Holds the artwork load until the returned signal completes, with no animations loaded before
+   * then and [animations] after, as a load still running on a cold start does.
+   */
+  private fun gatedLoad(animations: Map<AnimationHelper.Permutation, DurationAnimationDrawable>): CompletableDeferred<Unit> {
+    val loaded = CompletableDeferred<Unit>()
+    every { animationHelper.animations } returns emptyMap()
+    coEvery { animationHelper.loadAnimationsForCoin(any(), any()) } coAnswers {
+      loaded.await()
+      every { animationHelper.animations } returns animations
+    }
+    return loaded
   }
 
   @BeforeEach
@@ -364,65 +379,6 @@ class MainViewModelTests {
     }
 
   @Test
-  fun a_standing_run_is_on_screen_before_the_first_flip_of_a_session() =
-    runTest {
-      every { settings.showStreak } returns true
-      every { settings.textEnabled } returns true
-      every { settings.loadStats() } returns
-        Stats(
-          counts = mapOf(Coin.Value.HEADS to 9L, Coin.Value.TAILS to 4L),
-          records = mapOf(Coin.Value.HEADS to 7L),
-          streakValue = Coin.Value.HEADS,
-          streak = 7L
-        )
-
-      val vm = viewModel()
-      vm.postAction(MainAction.OnResume)
-
-      val state = vm.stateFlow.value
-      state.streakVisible shouldBeEqualTo true
-      state.streakCount shouldBeEqualTo 7L
-      // named, not a bare number: the run says which face it is made of
-      state.result.value shouldBeEqualTo Coin.Value.HEADS
-      state.resultVisible shouldBeEqualTo true
-    }
-
-  @Test
-  fun a_standing_run_of_one_still_names_the_flip_that_made_it() =
-    runTest {
-      every { settings.showStreak } returns true
-      every { settings.textEnabled } returns true
-      every { settings.loadStats() } returns Stats(streakValue = Coin.Value.HEADS, streak = 1L)
-
-      val vm = viewModel()
-      vm.postAction(MainAction.OnResume)
-
-      val state = vm.stateFlow.value
-      // the run is still tracked -- it is simply not a run yet, and MIN_DRAWN_STREAK keeps the '×1' off the line
-      state.streakCount shouldBeEqualTo 1L
-      // the flip it counts is the previous state, which comes back like any other
-      state.result.value shouldBeEqualTo Coin.Value.HEADS
-      state.resultVisible shouldBeEqualTo true
-    }
-
-  @Test
-  fun a_standing_run_is_not_drawn_when_the_streak_display_is_off() =
-    runTest {
-      every { settings.showStreak } returns false
-      every { settings.textEnabled } returns true
-      every { settings.loadStats() } returns Stats(streakValue = Coin.Value.HEADS, streak = 7L)
-
-      val vm = viewModel()
-      vm.postAction(MainAction.OnResume)
-
-      val state = vm.stateFlow.value
-      state.streakVisible shouldBeEqualTo false
-      // the run is not drawn, but the flip that made it is still the previous result
-      state.result.value shouldBeEqualTo Coin.Value.HEADS
-      state.resultVisible shouldBeEqualTo true
-    }
-
-  @Test
   fun resetting_clears_the_run_along_with_the_counts() =
     runTest {
       val vm = streakingViewModel(count = 3)
@@ -437,28 +393,119 @@ class MainViewModelTests {
     }
 
   @Test
-  fun a_cold_start_shows_the_face_the_last_flip_landed_on() =
+  fun a_cold_start_opens_on_the_placeholder() =
     runTest {
       val animation: DurationAnimationDrawable = mockk(relaxed = true)
       every { animationHelper.animations } returns mapOf(AnimationHelper.Permutation.TAILS_TAILS to animation)
       every { settings.textEnabled } returns true
+      every { settings.showStreak } returns true
       every { settings.loadStats() } returns Stats(streakValue = Coin.Value.TAILS, streak = 1L)
 
       val vm = viewModel()
       vm.postAction(MainAction.OnResume)
+      // the artwork finishing its load does not swap the placeholder for the last face
       advanceUntilIdle()
 
       val state = vm.stateFlow.value
-      state.result.value shouldBeEqualTo Coin.Value.TAILS
-      state.resultVisible shouldBeEqualTo true
-      state.coinImageType shouldBeEqualTo CoinImageType.IMAGE
-      state.animation shouldBeEqualTo animation
-      // the coin agrees with the screen, so the next flip animates away from the face it is showing
-      verify { coin.restoreFace(Coin.Value.TAILS) }
+      state.coinImageType shouldBeEqualTo CoinImageType.PLACEHOLDER
+      state.animation shouldBeEqualTo null
+      // a run of one isn't shown, so Current Streak stays empty
+      state.resultVisible shouldBeEqualTo false
+      state.streakCount shouldBeEqualTo 0L
     }
 
   @Test
-  fun the_previous_result_is_back_on_screen_after_a_resume() =
+  fun a_cold_start_names_a_standing_run_in_its_own_section_not_on_the_result_line() =
+    runTest {
+      every { settings.textEnabled } returns true
+      every { settings.showStreak } returns true
+      every { settings.loadStats() } returns Stats(streakValue = Coin.Value.TAILS, streak = 3L)
+
+      val vm = viewModel()
+      vm.postAction(MainAction.OnResume)
+
+      val state = vm.stateFlow.value
+      state.coinImageType shouldBeEqualTo CoinImageType.PLACEHOLDER
+      // the result line names the face on the coin, and the placeholder has none
+      state.result.value shouldBeEqualTo Coin.Value.UNKNOWN
+      state.resultVisible shouldBeEqualTo false
+      state.streakCount shouldBeEqualTo 0L
+      state.standingStreak shouldBeEqualTo 3L
+    }
+
+  @Test
+  fun the_first_flip_clears_the_standing_run_and_the_result_line_carries_it_on() =
+    runTest {
+      every { settings.animationEnabled } returns false
+      every { settings.textEnabled } returns true
+      every { settings.showStreak } returns true
+      every { settings.loadStats() } returns Stats(streakValue = Coin.Value.TAILS, streak = 3L)
+      every { coin.flip() } returns Coin.Result(Coin.Value.TAILS, AnimationHelper.Permutation.UNKNOWN_TAILS)
+
+      val vm = viewModel()
+      vm.postAction(MainAction.OnResume)
+      vm.postAction(MainAction.TapCoin)
+
+      val state = vm.stateFlow.value
+      state.standingStreak shouldBeEqualTo 0L
+      state.result.value shouldBeEqualTo Coin.Value.TAILS
+      state.streakCount shouldBeEqualTo 4L
+    }
+
+  @Test
+  fun resetting_the_stats_clears_the_standing_run() =
+    runTest {
+      every { settings.showStreak } returns true
+      every { settings.loadStats() } returns Stats(streakValue = Coin.Value.TAILS, streak = 3L)
+
+      val vm = viewModel()
+      vm.postAction(MainAction.OnResume)
+      every { settings.loadStats() } returns Stats()
+      vm.postAction(MainAction.ResetStats)
+
+      vm.stateFlow.value.standingStreak shouldBeEqualTo 0L
+    }
+
+  @Test
+  fun a_standing_run_is_not_named_with_streaks_off() =
+    runTest {
+      every { settings.textEnabled } returns true
+      every { settings.showStreak } returns false
+      every { settings.loadStats() } returns Stats(streakValue = Coin.Value.TAILS, streak = 3L)
+
+      val vm = viewModel()
+      vm.postAction(MainAction.OnResume)
+
+      val state = vm.stateFlow.value
+      state.coinImageType shouldBeEqualTo CoinImageType.PLACEHOLDER
+      state.resultVisible shouldBeEqualTo false
+      state.streakCount shouldBeEqualTo 0L
+      state.drawsRun(state.standingStreak) shouldBeEqualTo false
+      // only the display is blank: the run stands, so the next flip continues it
+      state.stats.streak shouldBeEqualTo 3L
+    }
+
+  @Test
+  fun the_first_flip_turns_away_from_the_placeholder_and_the_next_from_the_face_it_landed_on() =
+    runTest {
+      every { settings.animationEnabled } returns false
+      every { coin.flip() } returns Coin.Result(Coin.Value.TAILS, AnimationHelper.Permutation.UNKNOWN_TAILS)
+
+      val vm = viewModel()
+      vm.postAction(MainAction.OnResume)
+      vm.postAction(MainAction.TapCoin)
+      vm.postAction(MainAction.TapCoin)
+
+      verifyOrder {
+        coin.restoreFace(Coin.Value.UNKNOWN)
+        coin.flip()
+        coin.restoreFace(Coin.Value.TAILS)
+        coin.flip()
+      }
+    }
+
+  @Test
+  fun the_previous_result_is_back_on_screen_after_a_return_from_settings() =
     runTest {
       val animation: DurationAnimationDrawable = mockk(relaxed = true)
       every { animationHelper.animations } returns mapOf(AnimationHelper.Permutation.HEADS_TAILS to animation)
@@ -469,9 +516,8 @@ class MainViewModelTests {
       val vm = viewModel()
       vm.postAction(MainAction.OnResume)
       vm.postAction(MainAction.TapCoin)
+      // Settings pauses and resumes this screen without the app ever leaving the screen
       vm.postAction(MainAction.OnPause)
-
-      // the flip went to disk on pause, and the screen reads it back
       every { settings.loadStats() } returns Stats(counts = mapOf(Coin.Value.TAILS to 1L), streakValue = Coin.Value.TAILS, streak = 1L)
       vm.postAction(MainAction.OnResume)
 
@@ -483,13 +529,17 @@ class MainViewModelTests {
     }
 
   @Test
-  fun a_resumed_result_is_relabelled_from_the_current_settings() =
+  fun a_result_relabelled_in_settings_is_back_in_its_new_label() =
     runTest {
+      every { settings.animationEnabled } returns false
       every { settings.textEnabled } returns true
-      every { settings.customHeadsText } returns "Aye"
-      every { settings.loadStats() } returns Stats(streakValue = Coin.Value.HEADS, streak = 3L)
+      every { coin.flip() } returns Coin.Result(Coin.Value.HEADS, AnimationHelper.Permutation.HEADS_HEADS)
 
       val vm = viewModel()
+      vm.postAction(MainAction.OnResume)
+      vm.postAction(MainAction.TapCoin)
+      vm.postAction(MainAction.OnPause)
+      every { settings.customHeadsText } returns "Aye"
       vm.postAction(MainAction.OnResume)
 
       // the label was edited in Settings while the screen was away; the face it names has not changed
@@ -497,173 +547,39 @@ class MainViewModelTests {
     }
 
   @Test
-  fun changing_the_coin_hides_the_result_until_the_next_flip() =
+  fun the_placeholder_stays_up_on_a_return_from_settings() =
     runTest {
       val animation: DurationAnimationDrawable = mockk(relaxed = true)
       every { animationHelper.animations } returns mapOf(AnimationHelper.Permutation.HEADS_HEADS to animation)
-      every { animationHelper.identity(any()) } answers { firstArg() }
-      every { settings.textEnabled } returns true
-      every { settings.showStreak } returns true
-      every { settings.loadStats() } returns Stats(streakValue = Coin.Value.HEADS, streak = 3L)
-
-      val vm = viewModel()
-      vm.postAction(MainAction.OnResume)
-      vm.stateFlow.value.resultVisible shouldBeEqualTo true
-
-      every { settings.coinPrefix } returns "jfk"
-      vm.postAction(MainAction.OnResume)
-      advanceUntilIdle()
-
-      val state = vm.stateFlow.value
-      // the new coin is a surprise until it is flipped, and the result that named the old one goes with it
-      state.coinImageType shouldBeEqualTo CoinImageType.PLACEHOLDER
-      state.resultVisible shouldBeEqualTo false
-      state.streakCount shouldBeEqualTo 0L
-      // only the display is cleared: the run itself stands, so the next flip continues it
-      state.stats.streak shouldBeEqualTo 3L
-    }
-
-  @Test
-  fun a_second_return_after_changing_the_coin_draws_no_run_beside_the_placeholder() =
-    runTest {
-      every { animationHelper.identity(any()) } answers { firstArg() }
-      every { settings.textEnabled } returns true
-      every { settings.showStreak } returns true
-      every { settings.loadStats() } returns Stats(streakValue = Coin.Value.HEADS, streak = 3L)
-
-      val vm = viewModel()
-      vm.postAction(MainAction.OnResume)
-      every { settings.coinPrefix } returns "jfk"
-      vm.postAction(MainAction.OnResume)
-      // and to Settings once more without changing anything: the new coin is still unflipped
-      vm.postAction(MainAction.OnResume)
-
-      val state = vm.stateFlow.value
-      state.result.value shouldBeEqualTo Coin.Value.UNKNOWN
-      state.streakCount shouldBeEqualTo 0L
-    }
-
-  @Test
-  fun a_coin_changed_and_changed_back_is_not_a_change() =
-    runTest {
-      val animation: DurationAnimationDrawable = mockk(relaxed = true)
-      every { animationHelper.animations } returns mapOf(AnimationHelper.Permutation.HEADS_HEADS to animation)
-      every { animationHelper.identity(any()) } answers { firstArg() }
-      every { settings.textEnabled } returns true
-      every { settings.loadStats() } returns Stats(streakValue = Coin.Value.HEADS, streak = 3L)
-
-      val vm = viewModel()
-      vm.postAction(MainAction.OnResume)
-      // the comparison is against the coin the face on screen was drawn from, so a pick the screen
-      // never saw -- one selected in Settings and reversed before coming back -- is nothing to reset
-      vm.postAction(MainAction.OnResume)
-      advanceUntilIdle()
-
-      val state = vm.stateFlow.value
-      state.coinImageType shouldBeEqualTo CoinImageType.IMAGE
-      state.resultVisible shouldBeEqualTo true
-      state.streakCount shouldBeEqualTo 3L
-    }
-
-  @Test
-  fun the_random_coin_starts_over_on_every_resume() =
-    runTest {
-      val animation: DurationAnimationDrawable = mockk(relaxed = true)
-      every { animationHelper.animations } returns mapOf(AnimationHelper.Permutation.HEADS_HEADS to animation)
-      every { settings.coinPrefix } returns CoinType.RANDOM.prefix
-      every { settings.textEnabled } returns true
-      every { settings.showStreak } returns true
-      every { settings.loadStats() } returns Stats(streakValue = Coin.Value.HEADS, streak = 3L)
-
-      val vm = viewModel()
-      vm.postAction(MainAction.OnResume)
-      advanceUntilIdle()
-
-      // a different coin is drawn on every load, so the one on screen is never the one the run was flipped with
-      val state = vm.stateFlow.value
-      state.coinImageType shouldBeEqualTo CoinImageType.PLACEHOLDER
-      state.resultVisible shouldBeEqualTo false
-      state.streakCount shouldBeEqualTo 0L
-    }
-
-  @Test
-  fun clearing_the_previous_result_opens_the_app_on_the_placeholder() =
-    runTest {
-      val animation: DurationAnimationDrawable = mockk(relaxed = true)
-      every { animationHelper.animations } returns mapOf(AnimationHelper.Permutation.TAILS_TAILS to animation)
-      every { settings.clearResult } returns true
-      every { settings.textEnabled } returns true
-      every { settings.showStreak } returns true
-      every { settings.loadStats() } returns Stats(streakValue = Coin.Value.TAILS, streak = 3L)
-
-      val vm = viewModel()
-      vm.postAction(MainAction.OnResume)
-      advanceUntilIdle()
-
-      val state = vm.stateFlow.value
-      state.coinImageType shouldBeEqualTo CoinImageType.PLACEHOLDER
-      state.resultVisible shouldBeEqualTo false
-      state.streakCount shouldBeEqualTo 0L
-      // only the display is cleared, as for a changed coin: the run stands, so the next flip continues it
-      state.stats.streak shouldBeEqualTo 3L
-      // and the coin agrees with the screen, so the first flip animates away from the ?
-      verify { coin.restoreFace(Coin.Value.UNKNOWN) }
-    }
-
-  @Test
-  fun clearing_the_previous_result_counts_a_restore_after_process_death_as_opening_the_app() =
-    runTest {
-      every { animationHelper.identity(any()) } answers { firstArg() }
-      every { settings.clearResult } returns true
-      every { settings.textEnabled } returns true
-      // the saved state names the coin on screen, so nothing but the setting can clear it
-      every { savedStateHandle.get<MainState>("state") } returns
-        MainState(drawnCoin = "gw", result = Coin.Result(Coin.Value.TAILS, AnimationHelper.Permutation.HEADS_TAILS))
-
-      val vm = viewModel()
-      vm.postAction(MainAction.OnResume)
-
-      val state = vm.stateFlow.value
-      state.result.value shouldBeEqualTo Coin.Value.UNKNOWN
-      state.resultVisible shouldBeEqualTo false
-    }
-
-  @Test
-  fun a_return_from_settings_after_opening_on_the_placeholder_draws_no_run_beside_it() =
-    runTest {
-      every { settings.clearResult } returns true
       every { settings.textEnabled } returns true
       every { settings.showStreak } returns true
       every { settings.loadStats() } returns Stats(streakValue = Coin.Value.HEADS, streak = 5L)
 
       val vm = viewModel()
       vm.postAction(MainAction.OnResume)
-      // to Settings and back: the ? stays until the next flip, and so must the absence of a run, which
-      // the screen would otherwise draw on its own beside the ?
       vm.postAction(MainAction.OnPause)
       vm.postAction(MainAction.OnResume)
 
-      vm.stateFlow.value.result.value shouldBeEqualTo Coin.Value.UNKNOWN
-      vm.stateFlow.value.streakCount shouldBeEqualTo 0L
+      vm.stateFlow.value.coinImageType shouldBeEqualTo CoinImageType.PLACEHOLDER
+      vm.stateFlow.value.standingStreak shouldBeEqualTo 5L
 
-      // switching the setting off in Settings does not bring the run back either
-      every { settings.clearResult } returns false
+      // streaks switched off in Settings take the Current Streak section away
+      every { settings.showStreak } returns false
       vm.postAction(MainAction.OnPause)
       vm.postAction(MainAction.OnResume)
 
       val state = vm.stateFlow.value
-      state.result.value shouldBeEqualTo Coin.Value.UNKNOWN
-      state.streakCount shouldBeEqualTo 0L
-      // the run itself stands, so the next flip continues it
-      state.stats.streak shouldBeEqualTo 5L
+      state.coinImageType shouldBeEqualTo CoinImageType.PLACEHOLDER
+      state.resultVisible shouldBeEqualTo false
+      state.drawsRun(state.standingStreak) shouldBeEqualTo false
     }
 
   @Test
-  fun clearing_the_previous_result_leaves_it_up_on_a_return_from_settings() =
+  fun changing_the_coin_puts_the_placeholder_up_until_the_next_flip() =
     runTest {
       val animation: DurationAnimationDrawable = mockk(relaxed = true)
       every { animationHelper.animations } returns mapOf(AnimationHelper.Permutation.HEADS_TAILS to animation)
-      every { settings.clearResult } returns true
+      every { animationHelper.identity(any()) } answers { firstArg() }
       every { settings.animationEnabled } returns false
       every { settings.textEnabled } returns true
       every { coin.flip() } returns Coin.Result(Coin.Value.TAILS, AnimationHelper.Permutation.HEADS_TAILS)
@@ -671,22 +587,91 @@ class MainViewModelTests {
       val vm = viewModel()
       vm.postAction(MainAction.OnResume)
       vm.postAction(MainAction.TapCoin)
-      // Settings pauses and resumes this screen without the app ever leaving the screen
       vm.postAction(MainAction.OnPause)
+      every { settings.coinPrefix } returns "jfk"
       vm.postAction(MainAction.OnResume)
+      advanceUntilIdle()
 
+      // the new coin is a surprise until it is flipped
       val state = vm.stateFlow.value
-      state.result.value shouldBeEqualTo Coin.Value.TAILS
-      state.resultVisible shouldBeEqualTo true
-      state.coinImageType shouldBeEqualTo CoinImageType.IMAGE
+      state.coinImageType shouldBeEqualTo CoinImageType.PLACEHOLDER
+      state.resultVisible shouldBeEqualTo false
     }
 
   @Test
-  fun clearing_the_previous_result_clears_it_once_the_app_has_been_left() =
+  fun a_coin_changed_and_changed_back_is_not_a_change() =
     runTest {
       val animation: DurationAnimationDrawable = mockk(relaxed = true)
       every { animationHelper.animations } returns mapOf(AnimationHelper.Permutation.HEADS_TAILS to animation)
-      every { settings.clearResult } returns true
+      every { animationHelper.identity(any()) } answers { firstArg() }
+      every { settings.animationEnabled } returns false
+      every { settings.textEnabled } returns true
+      every { coin.flip() } returns Coin.Result(Coin.Value.TAILS, AnimationHelper.Permutation.HEADS_TAILS)
+
+      val vm = viewModel()
+      vm.postAction(MainAction.OnResume)
+      vm.postAction(MainAction.TapCoin)
+      // the comparison is against the coin the face on screen was drawn from, so a pick the screen
+      // never saw -- one selected in Settings and reversed before coming back -- is nothing to reset
+      vm.postAction(MainAction.OnPause)
+      vm.postAction(MainAction.OnResume)
+      advanceUntilIdle()
+
+      val state = vm.stateFlow.value
+      state.coinImageType shouldBeEqualTo CoinImageType.IMAGE
+      state.resultVisible shouldBeEqualTo true
+    }
+
+  @Test
+  fun the_random_coin_starts_over_on_every_resume() =
+    runTest {
+      val animation: DurationAnimationDrawable = mockk(relaxed = true)
+      every { animationHelper.animations } returns mapOf(AnimationHelper.Permutation.HEADS_TAILS to animation)
+      every { settings.coinPrefix } returns CoinType.RANDOM.prefix
+      every { settings.animationEnabled } returns false
+      every { settings.textEnabled } returns true
+      every { coin.flip() } returns Coin.Result(Coin.Value.TAILS, AnimationHelper.Permutation.HEADS_TAILS)
+
+      val vm = viewModel()
+      vm.postAction(MainAction.OnResume)
+      vm.postAction(MainAction.TapCoin)
+      vm.postAction(MainAction.OnPause)
+      vm.postAction(MainAction.OnResume)
+      advanceUntilIdle()
+
+      // a different coin is drawn on every load, so the one on screen is never the one just flipped
+      val state = vm.stateFlow.value
+      state.coinImageType shouldBeEqualTo CoinImageType.PLACEHOLDER
+      state.resultVisible shouldBeEqualTo false
+    }
+
+  @Test
+  fun a_restore_after_process_death_opens_on_the_placeholder() =
+    runTest {
+      every { animationHelper.identity(any()) } answers { firstArg() }
+      every { settings.textEnabled } returns true
+      // the saved state names the coin on screen, so only the app opening puts the placeholder up
+      every { savedStateHandle.get<MainState>("state") } returns
+        MainState(
+          coinImageType = CoinImageType.IMAGE,
+          drawnCoin = "gw",
+          result = Coin.Result(Coin.Value.TAILS, AnimationHelper.Permutation.HEADS_TAILS)
+        )
+
+      val vm = viewModel()
+      vm.postAction(MainAction.OnResume)
+
+      val state = vm.stateFlow.value
+      state.coinImageType shouldBeEqualTo CoinImageType.PLACEHOLDER
+      state.result.value shouldBeEqualTo Coin.Value.UNKNOWN
+      state.resultVisible shouldBeEqualTo false
+    }
+
+  @Test
+  fun leaving_the_app_puts_the_placeholder_back() =
+    runTest {
+      val animation: DurationAnimationDrawable = mockk(relaxed = true)
+      every { animationHelper.animations } returns mapOf(AnimationHelper.Permutation.HEADS_TAILS to animation)
       every { settings.animationEnabled } returns false
       every { settings.textEnabled } returns true
       every { coin.flip() } returns Coin.Result(Coin.Value.TAILS, AnimationHelper.Permutation.HEADS_TAILS)
@@ -706,33 +691,10 @@ class MainViewModelTests {
     }
 
   @Test
-  fun leaving_the_app_keeps_the_previous_result_unless_told_to_clear_it() =
-    runTest {
-      val animation: DurationAnimationDrawable = mockk(relaxed = true)
-      every { animationHelper.animations } returns mapOf(AnimationHelper.Permutation.HEADS_TAILS to animation)
-      every { settings.clearResult } returns false
-      every { settings.animationEnabled } returns false
-      every { settings.textEnabled } returns true
-      every { coin.flip() } returns Coin.Result(Coin.Value.TAILS, AnimationHelper.Permutation.HEADS_TAILS)
-
-      val vm = viewModel()
-      vm.postAction(MainAction.OnResume)
-      vm.postAction(MainAction.TapCoin)
-      vm.postAction(MainAction.OnPause)
-      vm.postAction(MainAction.OnBackground)
-      vm.postAction(MainAction.OnResume)
-
-      val state = vm.stateFlow.value
-      state.result.value shouldBeEqualTo Coin.Value.TAILS
-      state.resultVisible shouldBeEqualTo true
-    }
-
-  @Test
-  fun an_app_reopened_mid_flip_does_not_clear_the_result_on_the_next_return_from_settings() =
+  fun an_app_reopened_mid_flip_keeps_the_landed_result_on_the_next_return_from_settings() =
     runTest {
       val animation = flipAnimation()
       every { animationHelper.animations } returns mapOf(AnimationHelper.Permutation.HEADS_TAILS to animation)
-      every { settings.clearResult } returns true
       every { settings.animationEnabled } returns true
       every { settings.textEnabled } returns true
       every { coin.flip() } returns Coin.Result(Coin.Value.TAILS, AnimationHelper.Permutation.HEADS_TAILS)
@@ -971,5 +933,41 @@ class MainViewModelTests {
       advanceUntilIdle()
 
       coVerify { animationHelper.loadAnimationsForCoin(CustomCoin.PREFIX, null) }
+    }
+
+  @Test
+  fun a_flip_before_the_artwork_loads_shows_the_face_once_it_does() =
+    runTest {
+      // the splash lets go once the placeholder is laid out, not once the artwork has loaded, so a
+      // quick first tap flips with no animation to draw; the face has to arrive when the load does
+      val animation = flipAnimation()
+      val loaded = gatedLoad(mapOf(AnimationHelper.Permutation.UNKNOWN_HEADS to animation))
+      every { settings.animationEnabled } returns true
+      every { coin.flip() } returns Coin.Result(Coin.Value.HEADS, AnimationHelper.Permutation.UNKNOWN_HEADS)
+      val vm = viewModel()
+
+      vm.postAction(MainAction.OnResume)
+      vm.postAction(MainAction.TapCoin)
+      advanceUntilIdle()
+      vm.stateFlow.value.animation shouldBeEqualTo null
+
+      loaded.complete(Unit)
+      advanceUntilIdle()
+
+      vm.stateFlow.value.animation shouldBeEqualTo animation
+      vm.stateFlow.value.coinImageType shouldBeEqualTo CoinImageType.IMAGE
+    }
+
+  @Test
+  fun the_placeholder_is_not_replaced_by_the_artwork_loading_behind_it() =
+    runTest {
+      val loaded = gatedLoad(AnimationHelper.Permutation.entries.associateWith { flipAnimation() })
+      val vm = viewModel()
+
+      vm.postAction(MainAction.OnResume)
+      loaded.complete(Unit)
+      advanceUntilIdle()
+
+      vm.stateFlow.value.coinImageType shouldBeEqualTo CoinImageType.PLACEHOLDER
     }
 }

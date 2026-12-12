@@ -13,7 +13,8 @@ import kotlinx.parcelize.Parcelize
 /**
  * How long a run has to be before it is drawn. A run of one is just "the last flip" — every flip
  * would carry a `×1` that says nothing — so the line reads exactly as it always did until a result
- * actually repeats. [MainState.streakCount] still holds the true run at one; this is a display rule.
+ * actually repeats. [MainState.streakCount] and [MainState.standingStreak] still hold the true run
+ * at one; this is a display rule, which [MainState.drawsRun] applies.
  */
 const val MIN_DRAWN_STREAK = 2L
 
@@ -36,8 +37,14 @@ data class MainState(
   val streakVisible: Boolean = false,
   val headsCount: Long = 0,
   val tailsCount: Long = 0,
-  val streakCount: Long = 0
-) : Parcelable
+  val streakCount: Long = 0,
+  // the current run while the placeholder is up, for the Current Streak section; zero once a flip
+  // starts, when the result line takes over showing the run
+  val standingStreak: Long = 0
+) : Parcelable {
+  /** Whether a run of [count] is drawn, as `×n` on the result line or in Current Streak. */
+  fun drawsRun(count: Long): Boolean = streakVisible && count >= MIN_DRAWN_STREAK
+}
 
 sealed class MainAction {
   data object OnBackground : MainAction()

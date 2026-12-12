@@ -37,8 +37,6 @@
   <string name="settings_header_statistics_title">Statystyki</string>
   <string name="settings_item_animation_summary">Wyświetl wirującą monetę</string>
   <string name="settings_item_animation_title">Animacja</string>
-  <string name="settings_item_clear_result_summary">Zawsze pokazuj ? po otwarciu aplikacji</string>
-  <string name="settings_item_clear_result_title">Ukrywanie poprzedniego wyniku</string>
   <string name="settings_item_coin_empty">Brak pasujących monet</string>
   <string name="settings_item_coin_favorite_add">Dodaj %1$s do ulubionych</string>
   <string name="settings_item_coin_favorite_pinned">%1$s zawsze jest w ulubionych</string>
@@ -88,6 +86,7 @@
   <string name="sound_style_modern">Nowoczesny</string>
   <string name="source_code">Kod źródłowy na GitHubie</string>
   <string name="stats_reset_message">Statystyki zostały zresetowane</string>
+  <string name="current_streak">Obecna seria</string>
   <string name="streak">SERIA</string>
   <string name="streak_content_description">%1$d z rzędu</string>
   <string name="streak_face">%1$s: %2$s</string>
