@@ -157,7 +157,32 @@ seed() {
 XML
 }
 
-install() { timeout -k 5 120 adb install -r "$1" >/dev/null 2>&1 || die "could not install $1"; }
+# The app opens on the placeholder, so a shot of a landed face flips the coin for it. The result is
+# random, so this reseeds and flips again until the coin lands on the face asked for, the first
+# argument; the rest are seed()'s, with the counts one short of what the shot shows on that face
+flip_to() {
+  local want=$1 heads=$3 tails=$4 landed
+  shift
+  if [ "$want" = HEADS ]; then landed=$((heads + 1)); else landed=$((tails + 1)); fi
+  # the wait below treats either count going up as the landing, so neither new count can already be
+  # on screen, and the two outcomes have to leave different numbers
+  local apart=$((heads - tails))
+  if [ "$apart" -ge -1 ] && [ "$apart" -le 1 ]; then
+    die "flip_to needs counts more than one apart, not $heads and $tails"
+  fi
+  for _ in 1 2 3 4 5 6 7 8 9 10; do
+    seed "$@"; launch; shown '^\?$' "${L[diagnostics]}"
+    ui tap '^\?$'
+    ui wait "^($((heads + 1))|$((tails + 1)))\$"
+    if ui find "^$landed\$" | grep -q .; then return; fi
+  done
+  die "the coin did not land on $want in ten flips"
+}
+
+install() {
+  local out
+  out=$(timeout -k 5 120 adb install -r "$1" 2>&1) || die "could not install $1: $(echo "$out" | tail -2)"
+}
 launch() { adb shell am start -W -n "$activity" >/dev/null; }
 
 # waits for a screen, with the notification shade closed first: an open shade covers the app, and
@@ -201,10 +226,10 @@ for lang in $langs; do
   adb shell cmd locale set-app-locales "$pkg" --locales "$lang" >/dev/null || die "could not set the side copy's language to $lang"
 
   seed false 0 0 UNKNOWN 0; launch; shown '^\?$' "${L[diagnostics]}"; capture 1
-  seed false 4 6 HEADS 1; launch; shown "${L[heads]}" "${L[diagnostics]}"; capture 2
+  flip_to HEADS false 3 6 TAILS 1; shown "${L[heads]}" "${L[diagnostics]}"; capture 2
   ui tap "${L[settings]}"; shown "${L[coin_type]}"; capture 3
   ui tap "${L[coin_type]}"; shown "${L[favorites]}" '^Random Coin$'; capture 4
-  seed true 17 20 TAILS 4; launch; shown "${L[tails]}" '^×4$'; capture 6
+  flip_to TAILS true 17 19 TAILS 3; shown "${L[tails]}" '^×4$'; capture 6
   ui tap "${L[about]}"; shown "${L[about_title]}"; capture 7
   # Diagnostics last: it needs the release build, which cannot be seeded once installed. The run is
   # over when TOTAL reads the run size the iterations button shows, in the locale's own format
