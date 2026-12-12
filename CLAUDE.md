@@ -261,21 +261,29 @@ Tablet, portrait has the bar with the coin back at the screen's centre. In both 
 pixels behind the bar or the rail matched the screen's background exactly, and the coin stayed
 390dp at rest and after landing. The tablet was checked in light mode and the 9a in dark.
 
-**The launcher icon is generated.** `store/scripts/icon.py` holds its shapes, a flat gold coin with
-a raised dollar sign on the `seed` periwinkle, and writes every copy: the vector foreground and
-monochrome layers, the debug band, the Play Store icon, the coin on the feature graphic and the
-promo video's logo. Change the script and rerun it rather than editing any of those, and
+**The launcher icon is generated.** `store/scripts/icon.py` holds its shapes, a gold coin with a
+raised question mark on the `seed` periwinkle, and writes every copy: the vector foreground and
+monochrome layers, the debug band, the main screen's placeholder coin, the coin's size for the
+splash, the Play Store icon, the coin on the feature graphic and the promo video's logo. Change the script and rerun it rather than editing any of those, and
 `store/README.md` says what each is for. It redraws the raster icon the app shipped until November
-2026 in the same palette and outline. The dollar sign is a modern one, its bar only a stub above and
-below the S, which the owner chose partly because the S also reads as the S of Simple Coin Flip. Its
-two tails are cut symmetrically: with the lower one running further, the sign looked as if it leaned
-to the right. The feature graphic has no source, so the script paints the coin onto
-`store/feature_graphic_background.png`, the banner as it was, whose coin and its dark outline the
-new one covers completely, so a rerun gives the same pixels. The PNG bytes also depend on the zlib
-build, so commit only the outputs whose drawing changed. The monochrome layer, for Android's themed
-icons, is the rim as a ring and the dollar sign, since a filled disc tints to a featureless blob.
-There are no raster launcher icons: at `minSdk` 26 every launcher reads the adaptive icon.
-`ic_launcher_round` is the same icon, kept for launchers that ask for it by name.
+2026 in the same palette and outline. The question mark is the launcher icon and the main screen's
+placeholder both, so the icon the user taps, the splash screen and the screen it opens on all show
+one coin; see **Opening the app** below. It replaced a modern dollar sign, before that icon ever
+shipped. Its hook is that dollar sign's upper bowl mirrored, with the same 35° cut on its open end,
+the same stroke and the same raised shadow. The coin is shaded with linear and radial gradients, lit
+from the top left: a flat rim band with a slight bevel at each edge, a domed face and an embossed
+mark. The owner chose it in December 2026 for the look of the default `gw` coin, and picked a light
+bevel over a fuller one so the rim stays close to that coin's flat one, which the first flip turns
+into. Vector drawables take gradients through `aapt:attr`, and the script's rasterizer draws them
+too, so the pictures still come from the same shapes. Grain or brushed texture was left out: a
+vector can't draw noise cheaply, and fine lines blur at launcher size. The feature graphic has no
+source, so the script paints the coin onto `store/feature_graphic_background.png`, the banner as it
+was, whose coin and its dark outline the new one covers completely, so a rerun gives the same
+pixels. The PNG bytes also depend on the zlib build, so commit only the outputs whose drawing
+changed. The monochrome layer, for Android's themed icons, is the rim as a ring and the question
+mark, since a filled disc tints to a featureless blob. There are no raster launcher icons: at
+`minSdk` 26 every launcher reads the adaptive icon. `ic_launcher_round` is the same icon, kept for
+launchers that ask for it by name.
 
 **A debug build is `com.banasiak.coinflip.debug`** (`applicationIdSuffix` on the debug build type),
 so it installs beside the Play release rather than over it, with its own data. Its launcher icon
@@ -284,9 +292,9 @@ the icon on the About sheet. The band is one vector, `ic_launcher_debug_badge`, 
 About's code names it in every build. The launcher's band comes from `src/debug/res`: the two
 adaptive icons there swap the foreground for a layer list of the shipped foreground and the band,
 and the monochrome layer for `ic_launcher_monochrome_debug`. That one is its own vector because a
-themed icon has one tint, so letters drawn over the dollar sign merge with it: the coin is cut away
-under the band, the band is drawn at partial alpha and the letters at full. About's copy draws the
-band over the foreground when `BuildInfo.debugBadge` is set, which `AppModule` reads from
+themed icon has one tint, so letters drawn over the question mark merge with it: the coin is cut
+away under the band, the band is drawn at partial alpha and the letters at full. About's copy draws
+the band over the foreground when `BuildInfo.debugBadge` is set, which `AppModule` reads from
 `BuildConfig.DEBUG_BADGE`, true only for the debug build type. The band runs across the whole canvas
 so any launcher's mask clips it to the icon's edge, and the letters sit inside the 66dp safe zone so
 no mask cuts them. The Rate link in About points at the `.debug` ID, which has no listing.
@@ -457,7 +465,8 @@ meaningless `×1` off every single flip. The run is drawn on the result's own li
 rather than taking a line of its own, because landscape has no vertical room to spare. It is two
 `Text`s in a center-aligned `Row`, not one styled span: a span shares the result's baseline, which
 leaves the smaller digits sitting low against tall capitals. It survives a cold start (that is the
-point — you show somebody your run hours later), on the back of the restore described below.
+point — you show somebody your run hours later): the app opens on the placeholder with the run
+in a Current Streak section under the counts, as described below.
 Beating your own record plays the `STREAK`
 fanfare, but only from `FANFARE_THRESHOLD` (ten) up; below that a new record lands within the first
 few flips and the fanfare would fire constantly. Ten also takes about 1,000 flips to reach,
@@ -465,77 +474,131 @@ so the fanfare stays a rare event. The record itself lives in Settings, not on
 the main screen — a personal best is a trophy to look up, the run in progress is the number you hold
 up to somebody.
 
-**Resuming the main screen** puts back what the user left: the last result named, the face it landed
-on drawn, and the run it belongs to counted. It used to revert to the `?` glyph on every resume and
-hide the result unless a drawn streak was standing — a holdover from the first version of the app,
-fifteen years ago. Three things still reset it to `?` with the result line cleared: the user picking
-a different coin in Settings, `RANDOM`, which draws a different coin every time it loads and would
-otherwise spoil its own surprise, and the Clear Previous Result setting below. The first two are
-decided in `restoreDisplay` by comparing `AnimationHelper.identity()` against `MainState.drawnCoin`,
-the coin the face on screen was actually drawn from — which is why replacing the custom coin's
-artwork counts as a change, a rim redrawn for a new theme does not, and a coin picked in Settings
-and changed back before returning does not either. Only the *display* is cleared: `stats` keeps the
-run, so the flip after a coin change, or after the app opens on `?`, continues it rather than
-starting over.
+**Opening the app** shows the placeholder coin, `coin_placeholder`: the launcher icon's coin, with
+its question mark. That is the app's rule from its first version, fifteen years ago, which a later
+release replaced with restoring the last result and a Clear Previous Result setting to opt back out.
+Both were removed in December 2026, when the icon became the placeholder: the coin the user taps on
+the home screen is then the coin the app opens on. The result line is blank, because it always names
+the face on the coin and the placeholder has none. A run still standing goes in a section of its own
+under the counts, Current Streak, with the face and the run, `TAILS ×4`, when the streak display is
+on and the run is at least `MIN_DRAWN_STREAK`. The owner first had the run on the result line beside
+the placeholder, and moved it because a face named there that the coin was not showing looked out of
+place. `MainState.standingStreak` holds it while the placeholder is up; the first flip and a stats
+reset zero it, and the run then goes back on the result line as `TAILS ×5`. The section shares one
+slot under the counts with Quick Stats Reset's button, as the owner asked: while the section shows,
+the button is hidden, disabled and silent to TalkBack, and the first flip fades the section out and
+the button in where it was, or leaves the slot empty with the button turned off. Both are always
+laid out while their settings are on, so the slot is the taller of the two and nothing below the
+counts moves. The section keeps drawing the run it last showed while it fades, because the flip
+zeroes `standingStreak` the moment it starts and would otherwise read `×0`. Only the display is
+reset: `stats` keeps the run, so the next flip continues it.
 
-Three things about it are less obvious than the rule:
+The placeholder goes up on a cold start, a restore after process death, and the activity returning
+after it stopped, which covers Home, Back and switching apps. A return from Settings is not an
+opening, and neither is a sheet: Settings brings back whatever was on screen, a landed face or the
+placeholder, which `restoreDisplay` keeps until the next flip. The streak display switched off in
+Settings takes the Current Streak section away. Two things put the placeholder up mid-session too:
+the user picking a different coin in Settings, and `RANDOM`, which draws a different coin every time
+it loads and would otherwise spoil its own surprise. The coin change is decided by comparing
+`AnimationHelper.identity()` against `MainState.drawnCoin`, the coin the face on screen was drawn
+from, which is why replacing the custom coin's artwork counts as a change, a rim redrawn for a new
+theme does not, and a coin picked in Settings and changed back before returning does not either.
+Keying on the pause, as the original app did, would also blank the coin behind the in-app review
+dialog every hundredth flip. That dialog is translucent, so it should pause the activity without
+stopping it, but this is inferred rather than tested.
 
-- **A cold start has no drawable to restore, so it rebuilds one.** `MainState` dies with the process
-  and `animation` is `@IgnoredOnParcel` besides, so `seededState()` reads the face the last flip
-  landed on out of `Setting.STREAK_VALUE` and `Permutation.landingOn()` names the permutation whose
-  last frame is that face. `Coin.restoreFace()` is the other half: the flip animation begins on the
-  coin's `currentValue`, so a screen showing tails and a `Coin` freshly constructed on heads would
-  make the coin jump as the flip started. The screen reports the face on every resume, which also
-  resyncs it after `DiagnosticsViewModel` has flipped the singleton several million times.
-- **The artwork loads on `Dispatchers.IO`, so the face goes up in two places.** `restoreDisplay`
-  publishes the animation the helper already holds — an in-session resume is a cache hit, and
-  drawing `?` first would flash on every return from Settings — and `showFace()` publishes it again
-  once a load finishes, which is what a cold start and a theme change need.
+Things about it that are less obvious than the rule:
+
+- **The first flip turns away from the placeholder.** `UNKNOWN_HEADS` and `UNKNOWN_TAILS` start on
+  the placeholder face, which shows for the first half turn only, and run 41 frames like any change
+  of face. `flipCoin` tells `Coin` which face is on screen before every flip, through
+  `restoreFace()`, because the Diagnostics sheet flips the same singleton several million times
+  without pausing the main screen. `AnimationHelper` rasterizes the vector at the backdrop's 390px
+  and tags it mdpi, as the resource loader does for a shipped face. The screen draws the vector
+  itself, so the resting placeholder needs no artwork loaded, and a cold start can draw it on its
+  first frame.
+- **The face that loads behind the placeholder never replaces it.** The artwork loads on
+  `Dispatchers.IO`, and once it has loaded, `showFace()` shows it over anything but the placeholder.
+  That covers a face already showing, when a theme change redraws the custom coin's rim, and a coin
+  flipped before the load finished: the splash doesn't wait for the load, and a flip with no
+  animation has nothing to draw, so that coin would otherwise stay blank. An in-session return from
+  Settings takes the animation the helper already holds, a cache hit.
 - **A flip in the air owns the screen until it lands.** `onResume` restores nothing while
   `isFlipping`: `state.result` already holds the result the animation has not revealed yet, so
-  putting the "previous" state back mid-flip shows what the coin is about to land on. The counts
-  moved into `restoreDisplay` for the same reason, alongside `streakCount`, which was already
-  deferred.
-
-**Clear Previous Result** (`Setting.CLEAR_RESULT`, off by default, under Appearance) brings the old
-`?` back for the users who asked for it once the result started surviving. It applies when the app
-is *opened*, not on every resume: a cold start, a restore after process death, and the activity
-returning after it stopped, which covers Home, Back and switching apps. The screen going off stops
-the activity too, so it should clear the result the same way, but that has not been tried on a
-device. A return from Settings keeps the result, which is what the label promises. Keying on the
-pause, as the old rule did, would also blank it behind the in-app review dialog every hundredth
-flip. That dialog is translucent, so it should pause the activity without stopping it, but this is
-inferred rather than tested. A cold start alone would not have been enough either: Home and Back
-both leave the activity and its ViewModel alive, so reopening from the launcher is an ordinary
-resume.
+  putting the previous state back mid-flip would show what the coin is about to land on.
 
 - **`MainViewModel.opening` is what says a resume opens the app.** A new ViewModel starts it true,
   `MainAction.OnBackground` sets it again, and `onResume` spends it whether or not it restored the
   display. A flip still in the air when the app reopens lands as usual, and if the flag were left
-  unspent the next return from Settings would clear that result.
+  unspent the next return from Settings would put the placeholder up over that result.
 - **`OnBackground` comes from the activity's stop, not the fragment's.** `MainFragment` observes the
   activity's lifecycle because Settings replaces the fragment and stops it with the app still on
   screen. It skips a stop with `isChangingConfigurations` set, the recreation a light/dark switch
-  causes. Without that check, switching themes would clear the result.
+  causes. Without that check, switching themes would put the placeholder up.
 - **Back keeps the activity only when the home screen started it.** On Back at a task's root, the
   system server moves the task behind only if its root activity was launched by the home process
   (`shouldMoveTaskToBack` in `ActivityClientController`, the same in Android 16 and 17); otherwise
   it asks the activity to finish. Started from its icon, the app survives Back, and the reopen
   arrives through `OnBackground` just as it does after Home. Started from adb, Back finishes it, and
-  the reopen builds a new ViewModel, which opens on `?` for a different reason. Android 17 adds a
-  device config, `config_alwaysMoveTaskToBackOnBackPressed`, that drops the home-launch condition.
-  The Pixel 9a behaves as if it is not set.
+  the reopen builds a new ViewModel, which opens on the placeholder for a different reason. Android
+  17 adds a device config, `config_alwaysMoveTaskToBackOnBackPressed`, that drops the home-launch
+  condition. The Pixel 9a behaves as if it is not set.
 
 To check it on a device, start the app from its icon on the home screen; `input tap` on the icon
 works. Both `am start -n` and
 `adb shell monkey -p com.banasiak.coinflip.debug -c android.intent.category.LAUNCHER 1` launch it
 from the shell, so Back finishes it. `am start -n` is worse: a launcher start after it stacked a
 second `AppActivity`, with a ViewModel of its own, on top of the first. `monkey` at least sends the
-launcher's intent, so it serves for Home. Either mistake passes for a working setting, because a new
-ViewModel opens on `?` whatever `OnBackground` did. `dumpsys activity activities` lists the
-`AppActivity` records with their `launchedFromPackage`, and the debug build logs each
+launcher's intent, so it serves for Home. Either mistake passes for a working rule, because a new
+ViewModel opens on the placeholder whatever `OnBackground` did. `dumpsys activity activities` lists
+the `AppActivity` records with their `launchedFromPackage`, and the debug build logs each
 `postAction()`. A reopen after Home or Back logs `OnPause`, `OnBackground` and `OnResume`, in that
 order, from the same process.
+
+**The launch turns the launcher icon into the placeholder.** `core-splashscreen` shows the icon's
+coin alone on `Theme.CoinFlip.Starting`: its splash icon is `ic_launcher_foreground`, the
+foreground without the periwinkle disc or the debug band, so the disc dissolves as the launcher
+opens the app and the coin is left. `AppActivity` keeps the splash up until the main screen has
+laid out the placeholder, for at most `HOLD_LIMIT_MS`.
+`SplashHandoff` carries the placeholder's window bounds from the composable, through
+`LocalSplashHandoff`, which `MainFragment` provides so `MainView` and its previews take no parameter
+for it. The exit glides and scales the coin onto the placeholder at full opacity while the splash's
+background fades, then shows the placeholder beneath it and removes the splash two frames later.
+The owner chose this over the first version, in which the whole launcher icon, disc and band, grew
+past the coin and faded into it, which read as a burst rather than the icon becoming the coin.
+Things that make it line up:
+
+- **From API 31 the splash shows the middle 72 units of the foreground's 108-unit canvas across
+  its icon view,** as a launcher's mask does, so the coin's share of the view's width is
+  `icon_coin_units`, which `icon.py` writes as `2 * R_EDGE`, over `ICON_VIEW_UNITS`, 72 here.
+  Measured on a Pixel 9a on Android 17: a 504px icon view, a 402px coin, and the glide ending at
+  741px over a 744px placeholder. Below 31, `core-splashscreen` draws the splash itself, and its
+  288dp icon view spans the whole canvas, masked to a circle two thirds its size, so the share there
+  is over 108. That was read from the library (1.2.0's `displaySplashScreenIcon` and
+  `MaskedDrawable`), not checked on a device.
+- **The splash icon is the plain vector, not an adaptive icon.** An adaptive icon with a
+  transparent background drew a black disc behind the coin.
+- **The placeholder is hidden until the coin arrives over it.** The splash coin starts at the
+  screen's center and the placeholder sits above it, so fading the background in front of a visible
+  placeholder showed two coins. Showing it beneath the coin and removing the splash in the same
+  frame would leave a frame with neither, since the placeholder recomposes a frame later.
+- **Only a launch, where `savedInstanceState` is null, holds the splash and glides it onto the
+  placeholder,** and a launch always opens on the placeholder, so its bounds are what the splash
+  waits on. The hold and
+  the exit listener act on every `onCreate` they are installed in, splash or not: the hold keeps the
+  window from drawing, and below 31 the listener builds `core-splashscreen`'s splash view itself. A
+  light/dark switch recreates the activity onto the landed face, which never reports a placeholder,
+  so installed there they kept the window from drawing for the full `HOLD_LIMIT_MS`, measured on the
+  9a at about 0.9 s with no frame drawn. A restore after process death is excluded too, and gets the
+  library's default exit rather than the glide. That also covers a restore onto Settings, where
+  there is no placeholder at all.
+- **A launch from inside the app gets a splash with no icon.** Settings relaunches the activity on
+  Back after the dynamic color preference changes, and that splash's icon view has no size, so the
+  exit falls back to fading the splash out. Scaling against it set `scaleX` to NaN, which crashed.
+
+A view built for a flip, the `ImageView` that replaces the placeholder, is seeded with the flip's
+first frame, not its last: seeded with the last, the landed face showed for one frame before the
+placeholder face it turns away from.
 
 **The flip's timing** is not what its frames declare. `AnimationHelper` gives every frame 20 ms, but
 a phone shows each for whole vsyncs: on a Pixel 9a every frame lasted 16.7 ms, so flips of 41 and
@@ -556,7 +619,7 @@ landing fired off a delay summed from the declared durations, which put the land
   animates away and stops about a second after the key, longer than a flip takes: with Home or Back
   pressed within 100 ms of the tap, all eight flips landed on their frame. Back does not cancel the
   flip either. Since Android 12 it moves a root task behind instead of finishing it, provided the
-  home screen started the app (see Clear Previous Result above). Nothing that stops the drawing
+  home screen started the app (see Opening the app above). Nothing that stops the drawing
   mid-flip, such as the screen switching off, has been tested. `FrameSignal` ignores what the
   drawable selects until the run restarts from frame 0, because attaching the drawable to a view
   re-selects the frame the last flip stopped on, which is past any frame being waited for.
