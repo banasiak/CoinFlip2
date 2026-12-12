@@ -19,20 +19,36 @@ DEBUG_RES = os.path.join(ROOT, 'coinflip', 'src', 'debug', 'res')
 
 # the adaptive icon's canvas is 108 units square, and a launcher's mask shows the middle 72
 C = 54.0
-R_EDGE, R_RIM, R_FACE = 29.125, 28.56, 25.4
-INSET = 0.85  # the face is recessed: its shadow shows at the top left
-LIFT = 0.9  # the dollar sign is raised: its shadow falls to the bottom right
-# the dollar sign's S is two elliptical bowls joined by a diagonal spine through the center, and its
-# bar shows only as a stub above and below it. Angles are in degrees round each bowl, clockwise from
-# its right, and the bottom bowl's are the top's turned half round, which keeps the S symmetric: an
-# S whose lower tail ran on further than its upper one looked as if it leaned to the right
-S_RX, S_RY, S_STROKE = 9.2, 7.8, 5.6
-S_END = -35  # where the S's upper end stops
-S_SPINE = 145  # where the spine leaves the top bowl
-BAR_HALF, BAR_STROKE = 19.2, 4.2  # BAR_HALF is from the center to the end of each stub
+R_EDGE, R_FACE = 29.125, 25.4
+R_BEVEL, R_LIP = 28.275, 26.1  # the rim's outer bevel runs in to R_BEVEL, its inner lip out to R_LIP
+INSET = 0.6  # the face is recessed: its shadow shows at the top left
+LIFT, GLINT = 0.9, 0.45  # the question mark is raised: its shadow falls to the bottom right, its glint to the top left
+# the question mark's hook is an elliptical bowl, opening 35 degrees above its left and running over
+# the top and round the right to 60 degrees below it, then a short diagonal to the neck, a stem and a
+# dot. Angles are in degrees round the bowl, clockwise from its right. The whole glyph is centered on
+# the coin by its own extent, the dot included
+Q_RX, Q_RY, Q_STROKE = 9.2, 7.8, 5.6
+Q_START, Q_END = 215, 420
+Q_NECK, Q_STEM = 3.0, 3.0  # from the bowl's bottom to the top of the stem, and the stem's length
+Q_GAP, Q_DOT = 3.2, 3.3  # between the stem's round end and the dot, and the dot's radius
 
 BACKGROUND = '#6667AB'  # also the theme's seed in ui/theme/Color.kt
-EDGE, RIM, FACE, SHADOW = '#E8B240', '#FFD567', '#EBB646', '#DA9848'
+# the coin is lit from the top left. A paint is a color, or a gradient in canvas units:
+# ('linear', x1, y1, x2, y2, stops) or ('radial', cx, cy, r, stops), its stops (offset, color)
+LIGHT_FROM, LIGHT_TO = C - R_EDGE * math.sqrt(0.5), C + R_EDGE * math.sqrt(0.5)
+
+
+def lit(*stops):
+  return ('linear', LIGHT_FROM, LIGHT_FROM, LIGHT_TO, LIGHT_TO, stops)
+
+
+EDGE = lit((0, '#F2CC6F'), (0.45, '#DCA43B'), (1, '#9D6817'))
+RIM = lit((0, '#FFE79C'), (0.5, '#FFD567'), (1, '#EDB949'))
+LIP = lit((0, '#C58E2E'), (0.5, '#E8B649'), (1, '#FFE390'))  # the slope down to the face faces away from the light
+RECESS = '#C88A2E'
+FACE = ('radial', C - 8, C - 9, R_FACE * 1.5, ((0, '#FAD875'), (0.5, '#E2AA3C'), (1, '#B27819')))
+MARK = ('linear', C, C - 12, C, C + 14, ((0, '#FFF2BE'), (0.55, '#F3C858'), (1, '#D69A2E')))
+MARK_SHADOW, MARK_SHADOW_ALPHA, MARK_GLINT = '#4A2C05', 0.55, '#FFFBE8'
 
 BADGE_RED = '#D50000'
 BADGE_TOP, BADGE_BOTTOM = 62, 76
@@ -45,20 +61,20 @@ FEATURE_CENTER = (254.76, 235.43)
 FEATURE_EDGE_PX = 153.2
 
 
-def dollar(dx=0.0, dy=0.0):
-  """The dollar sign as round-ended pens, the S and its two stubs, moved by dx, dy."""
-  def bowl(cy, start, end):
-    steps = max(2, int(abs(end - start) / 4))
-    return [(C + dx + S_RX * math.cos(math.radians(start + (end - start) * i / steps)),
-             cy + dy + S_RY * math.sin(math.radians(start + (end - start) * i / steps))) for i in range(steps + 1)]
+def question_mark(dx=0.0, dy=0.0):
+  """The question mark as a round-ended pen and a dot, moved by dx, dy."""
+  def layout(cy):
+    steps = max(2, int((Q_END - Q_START) / 4))
+    hook = [(C + Q_RX * math.cos(math.radians(Q_START + (Q_END - Q_START) * i / steps)),
+             cy + Q_RY * math.sin(math.radians(Q_START + (Q_END - Q_START) * i / steps))) for i in range(steps + 1)]
+    neck = cy + Q_RY + Q_NECK
+    dot = neck + Q_STEM + Q_STROKE / 2 + Q_GAP + Q_DOT
+    return hook + [(C, neck), (C, neck + Q_STEM)], dot
 
-  # the top bowl runs back over the top and down the left, the spine crosses to the bottom bowl's upper
-  # right, and that runs on round the right and under to the left
-  s = bowl(C - S_RY, S_END, S_SPINE - 360) + bowl(C + S_RY, S_SPINE - 180, S_END + 180)
-  # each stub runs into the S's outer curve, so its round end is hidden under the S
-  top, bottom = C + dy - 2 * S_RY, C + dy + 2 * S_RY
-  stubs = [[(C + dx, C + dy - BAR_HALF), (C + dx, top)], [(C + dx, bottom), (C + dx, C + dy + BAR_HALF)]]
-  return [('pen', [s], S_STROKE), ('pen', stubs, BAR_STROKE)]
+  _, dot = layout(0)
+  top, bottom = -Q_RY - Q_STROKE / 2, dot + Q_DOT
+  line, dot = layout(C - (top + bottom) / 2)
+  return [('pen', [[(x + dx, y + dy) for x, y in line]], Q_STROKE), ('circle', C + dx, dot + dy, Q_DOT)]
 
 
 def letter_strokes():
@@ -87,22 +103,24 @@ def letter_strokes():
 # ('poly', points, rounding), ('strokes', polylines, width) with mitered corners, ('pen', polylines,
 # width) with round ends and corners, and, as a clip only, ('union', shapes). The rasterizer draws
 # 'strokes' with round ends and corners too, which no picture this writes yet depends on.
-# A layer is (color, alpha, shape, clip)
+# A layer is (paint, alpha, shape, clip)
 def coin_layers():
   return [
     (EDGE, 1, ('circle', C, C, R_EDGE), None),
-    (RIM, 1, ('circle', C, C, R_RIM), None),
-    (SHADOW, 1, ('circle', C, C, R_FACE), None),
+    (RIM, 1, ('circle', C, C, R_BEVEL), None),
+    (LIP, 1, ('circle', C, C, R_LIP), None),
+    (RECESS, 1, ('circle', C, C, R_FACE), None),
     (FACE, 1, ('circle', C + INSET, C + INSET, R_FACE), ('circle', C, C, R_FACE)),
-    *[(SHADOW, 1, pen, None) for pen in dollar(LIFT, LIFT)],
-    *[(RIM, 1, pen, None) for pen in dollar()],
+    *[(MARK_SHADOW, MARK_SHADOW_ALPHA, pen, None) for pen in question_mark(LIFT, LIFT)],
+    *[(MARK_GLINT, 1, pen, None) for pen in question_mark(-GLINT, -GLINT)],
+    *[(MARK, 1, pen, None) for pen in question_mark()],
   ]
 
 
 def monochrome_layers():
   return [
     ('#FFFFFF', 1, ('ring', C, C, R_FACE, R_EDGE), None),
-    *[('#FFFFFF', 1, pen, None) for pen in dollar()],
+    *[('#FFFFFF', 1, pen, None) for pen in question_mark()],
   ]
 
 
@@ -112,7 +130,7 @@ def badge_layers():
 
 
 def monochrome_debug_layers():
-  # one tint can't cut the letters out of the dollar sign, so the coin is cut away under the band instead
+  # one tint can't cut the letters out of the question mark, so the coin is cut away under the band instead
   outside_band = ('union', [('rect', 0, 0, 108, BADGE_TOP), ('rect', 0, BADGE_BOTTOM, 108, 108)])
   coin = [(color, alpha, shape, outside_band) for color, alpha, shape, _ in monochrome_layers()]
   band = ('rect', 0, BADGE_TOP, 108, BADGE_BOTTOM)
@@ -155,13 +173,31 @@ def path_data(shape):
 
 
 def argb(color, alpha):
+  if not isinstance(color, str):
+    return '#00000000'  # replaced by the gradient
   return f'#{round(alpha * 255):02X}{color[1:].upper()}'
+
+
+def gradient(paint, attr, alpha, pad):
+  """A gradient paint as the aapt:attr that sets attr, the path's fill or stroke color."""
+  if paint[0] == 'linear':
+    _, x1, y1, x2, y2, stops = paint
+    geometry = (f'android:type="linear" android:startX="{num(x1)}" android:startY="{num(y1)}" '
+                f'android:endX="{num(x2)}" android:endY="{num(y2)}"')
+  else:
+    _, cx, cy, r, stops = paint
+    geometry = f'android:type="radial" android:centerX="{num(cx)}" android:centerY="{num(cy)}" android:gradientRadius="{num(r)}"'
+  items = ''.join(f'{pad}      <item android:offset="{num(o)}" android:color="{argb(c, alpha)}" />\n' for o, c in stops)
+  return (f'{pad}  <aapt:attr name="{attr}">\n{pad}    <gradient {geometry}>\n{items}'
+          f'{pad}    </gradient>\n{pad}  </aapt:attr>\n')
 
 
 def vector_path(color, alpha, shape, indent):
   pad = ' ' * indent
   attrs = [f'android:pathData="{path_data(shape)}"']
   kind = shape[0]
+  paint_attr = 'android:strokeColor' if kind in ('strokes', 'pen') else 'android:fillColor'
+  shaded = not isinstance(color, str)
   if kind in ('strokes', 'pen'):
     attrs += [
       f'android:strokeColor="{argb(color, alpha)}"',
@@ -180,29 +216,44 @@ def vector_path(color, alpha, shape, indent):
         f'android:strokeWidth="{num(2 * shape[2])}"',
         'android:strokeLineJoin="round"',
       ]
+  if shaded:
+    if kind == 'poly' and shape[2]:
+      raise ValueError('a rounded poly takes its rounding from a stroke in the fill color, which has to be flat')
+    attrs = [a for a in attrs if not a.startswith(paint_attr + '=')]
+    body = ''.join(f'{pad}  {a}\n' for a in attrs)
+    return f'{pad}<path\n{body}{pad}  >\n{gradient(color, paint_attr, alpha, pad)}{pad}</path>\n'
   body = ''.join(f'{pad}  {a}\n' for a in attrs)
   return f'{pad}<path\n{body}{pad}  />\n'
 
 
-def vector(layers):
+def vector(layers, size=108, origin=0.0, extent=108.0):
+  """A vector drawable size dp square, showing the extent units from origin, across and down."""
   out = [
     '<?xml version="1.0" encoding="utf-8"?>\n',
     '<!-- generated by store/scripts/icon.py: edit that and rerun it, not this -->\n',
     '<vector xmlns:android="http://schemas.android.com/apk/res/android"\n',
-    '  android:width="108dp"\n',
-    '  android:height="108dp"\n',
-    '  android:viewportWidth="108"\n',
-    '  android:viewportHeight="108"\n',
+    *(['  xmlns:aapt="http://schemas.android.com/aapt"\n'] if any(not isinstance(l[0], str) for l in layers) else []),
+    f'  android:width="{num(size)}dp"\n',
+    f'  android:height="{num(size)}dp"\n',
+    f'  android:viewportWidth="{num(extent)}"\n',
+    f'  android:viewportHeight="{num(extent)}"\n',
     '  >\n',
   ]
+  indent = 2
+  if origin:
+    out.append(f'  <group android:translateX="{num(-origin)}" android:translateY="{num(-origin)}">\n')
+    indent = 4
+  pad = ' ' * indent
   for color, alpha, shape, clip in layers:
     if clip:
-      out.append('  <group>\n')
-      out.append(f'    <clip-path android:pathData="{path_data(clip)}" />\n')
-      out.append(vector_path(color, alpha, shape, 4))
-      out.append('  </group>\n')
+      out.append(f'{pad}<group>\n')
+      out.append(f'{pad}  <clip-path android:pathData="{path_data(clip)}" />\n')
+      out.append(vector_path(color, alpha, shape, indent + 2))
+      out.append(f'{pad}</group>\n')
     else:
-      out.append(vector_path(color, alpha, shape, 2))
+      out.append(vector_path(color, alpha, shape, indent))
+  if origin:
+    out.append('  </group>\n')
   out.append('</vector>\n')
   return ''.join(out)
 
@@ -254,6 +305,29 @@ def bounds(shape):
   return min(xs) - pad, min(ys) - pad, max(xs) + pad, max(ys) + pad
 
 
+def rgb_of(color):
+  return [int(color[i:i + 2], 16) for i in (1, 3, 5)]
+
+
+def paint_at(paint, x, y):
+  """The paint's color at canvas point x, y, clamped past a gradient's ends as Android's are."""
+  if isinstance(paint, str):
+    return rgb_of(paint)
+  if paint[0] == 'linear':
+    _, x1, y1, x2, y2, stops = paint
+    dx, dy = x2 - x1, y2 - y1
+    t = ((x - x1) * dx + (y - y1) * dy) / (dx * dx + dy * dy)
+  else:
+    _, cx, cy, r, stops = paint
+    t = math.hypot(x - cx, y - cy) / r
+  t = max(0.0, min(1.0, t))
+  for (o0, c0), (o1, c1) in zip(stops, stops[1:]):
+    if t <= o1:
+      f = (t - o0) / (o1 - o0) if o1 > o0 else 1.0
+      return [a + (b - a) * f for a, b in zip(rgb_of(c0), rgb_of(c1))]
+  return rgb_of(stops[-1][1])
+
+
 class Image:
   def __init__(self, width, height, pixels=None):
     self.width, self.height = width, height
@@ -262,7 +336,6 @@ class Image:
   def draw(self, layers, origin_x, origin_y, scale, samples=4):
     """Draws layers whose canvas unit (0, 0) lands at origin, at scale pixels to the unit."""
     for color, alpha, shape, clip in layers:
-      rgb = [int(color[i:i + 2], 16) for i in (1, 3, 5)]
       x0, y0, x1, y1 = bounds(shape)
       for py in range(max(0, int(origin_y + y0 * scale) - 1), min(self.height, int(origin_y + y1 * scale) + 2)):
         for px in range(max(0, int(origin_x + x0 * scale) - 1), min(self.width, int(origin_x + x1 * scale) + 2)):
@@ -274,6 +347,7 @@ class Image:
               if inside(shape, ux, uy) and (clip is None or inside(clip, ux, uy)):
                 hits += 1
           if hits:
+            rgb = paint_at(color, (px + 0.5 - origin_x) / scale, (py + 0.5 - origin_y) / scale)
             self.blend(py * self.width + px, rgb, alpha * hits / (samples * samples))
 
   def blend(self, i, rgb, a):
@@ -285,7 +359,7 @@ class Image:
     p[3] = out * 255
 
   def fill(self, color):
-    rgb = [int(color[i:i + 2], 16) for i in (1, 3, 5)]
+    rgb = rgb_of(color)
     self.pixels = [[*rgb, 255.0] for _ in range(self.width * self.height)]
 
   def write_png(self, path, alpha=True):
@@ -381,6 +455,9 @@ def write(path, text):
 def main():
   write(os.path.join(RES, 'drawable', 'ic_launcher_foreground.xml'), vector(coin_layers()))
   write(os.path.join(RES, 'drawable', 'ic_launcher_monochrome.xml'), vector(monochrome_layers()))
+  # the main screen's placeholder and the face its first flip turns from: the coin alone, its edge
+  # touching all four sides as a coin face's does. Both draw it at a size of their own
+  write(os.path.join(RES, 'drawable', 'coin_placeholder.xml'), vector(coin_layers(), 108, C - R_EDGE, 2 * R_EDGE))
   write(os.path.join(RES, 'drawable', 'ic_launcher_debug_badge.xml'), vector(badge_layers()))
   write(os.path.join(DEBUG_RES, 'drawable', 'ic_launcher_monochrome_debug.xml'), vector(monochrome_debug_layers()))
 
