@@ -5,6 +5,7 @@ import android.content.res.Resources
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.drawable.BitmapDrawable
+import android.util.DisplayMetrics
 import androidx.annotation.ColorInt
 import androidx.annotation.DrawableRes
 import androidx.annotation.VisibleForTesting
@@ -15,15 +16,10 @@ import androidx.core.graphics.drawable.toDrawable
 import androidx.core.graphics.scale
 import com.banasiak.coinflip.R
 import com.banasiak.coinflip.common.BuildInfo
-import com.banasiak.coinflip.common.Coin
 import com.banasiak.coinflip.common.CoinType
 import com.banasiak.coinflip.common.CustomCoin
 import com.banasiak.coinflip.settings.Setting
 import com.banasiak.coinflip.ui.DurationAnimationDrawable
-import com.banasiak.coinflip.util.AnimationHelper.Permutation.HEADS_HEADS
-import com.banasiak.coinflip.util.AnimationHelper.Permutation.HEADS_TAILS
-import com.banasiak.coinflip.util.AnimationHelper.Permutation.TAILS_HEADS
-import com.banasiak.coinflip.util.AnimationHelper.Permutation.TAILS_TAILS
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import timber.log.Timber
@@ -133,30 +129,59 @@ class AnimationHelper @Inject constructor(
     return Pair(heads, tails)
   }
 
-  // a4 and b4 are the full-size faces; the narrower frames are derived from them here
-  private fun generateAnimations(a4: BitmapDrawable, b4: BitmapDrawable, e: BitmapDrawable) {
-    // the backdrop ships with the app rather than being addressed by name, so unlike the faces it
-    // cannot go missing
-    val bg = ResourcesCompat.getDrawable(resources, R.drawable.background, null) as BitmapDrawable
+  // heads and tails are the full-size faces; the narrower frames are derived from them here
+  private fun generateAnimations(heads: BitmapDrawable, tails: BitmapDrawable, edge: BitmapDrawable) {
+    val a = Face(heads, backdrop)
+    val b = Face(tails, backdrop)
 
-    // create the individual animation frames for the heads side
-    val a3 = resizeBitmapDrawable(a4, bg, 0.75f)
-    val a2 = resizeBitmapDrawable(a4, bg, 0.5f)
-    val a1 = resizeBitmapDrawable(a4, bg, 0.25f)
+    animations =
+      Permutation.entries
+        .mapNotNull { permutation ->
+          // a permutation with no frames gets no entry at all: an empty AnimationDrawable is worse
+          // than a missing one, because getLastFrame() reads index -1 on it and callers' null checks
+          // never get the chance to fire
+          val faces = permutation.faces(a, b, placeholder) ?: return@mapNotNull null
+          permutation to animatedDrawable(faces, edge)
+        }.toMap()
+  }
 
-    // create the individual animation frames for the tails side
-    val b3 = resizeBitmapDrawable(b4, bg, 0.75f)
-    val b2 = resizeBitmapDrawable(b4, bg, 0.5f)
-    val b1 = resizeBitmapDrawable(b4, bg, 0.25f)
+  // the backdrop ships with the app rather than being addressed by name, so unlike the faces it
+  // cannot go missing
+  private val backdrop by lazy { ResourcesCompat.getDrawable(resources, R.drawable.background, null) as BitmapDrawable }
 
-    val generated = mutableMapOf<Permutation, DurationAnimationDrawable>()
-    for (permutation in Permutation.entries) {
-      // a permutation with no frames gets no entry at all: an empty AnimationDrawable is worse than
-      // a missing one, because getLastFrame() reads index -1 on it and callers' null checks never
-      // get the chance to fire
-      generateAnimatedDrawable(a4, a3, a2, a1, b4, b3, b2, b1, e, permutation)?.let { generated[permutation] = it }
+  // the same for every coin, so drawn once rather than on every load
+  private val placeholder by lazy { Face(placeholderFace(backdrop), backdrop) }
+
+  // drawn at the backdrop's pixel size and tagged mdpi, exactly as the resource loader hands back a
+  // shipped face, or it would overflow the backdrop it is composited onto
+  private fun placeholderFace(bg: BitmapDrawable): BitmapDrawable {
+    val bitmap = createBitmap(bg.bitmap.width, bg.bitmap.height)
+    val vector = ResourcesCompat.getDrawable(resources, R.drawable.coin_placeholder, null)!!
+    vector.setBounds(0, 0, bitmap.width, bitmap.height)
+    vector.draw(Canvas(bitmap))
+    bitmap.density = DisplayMetrics.DENSITY_MEDIUM
+    return bitmap.toDrawable(resources)
+  }
+
+  // one side of the coin at each width a turn shows it at, full width first
+  private inner class Face(full: BitmapDrawable, bg: BitmapDrawable) {
+    val widths =
+      listOf(full, resizeBitmapDrawable(full, bg, 0.75f), resizeBitmapDrawable(full, bg, 0.5f), resizeBitmapDrawable(full, bg, 0.25f))
+  }
+
+  // each half turn narrows one face to the edge and widens the next to just short of full, and the
+  // last face lands at full width. The whir's swells and the landing's frame are timed against these
+  // counts: 8 frames a half turn, 41 frames for five half turns and 49 for six
+  private fun animatedDrawable(faces: List<Face>, edge: BitmapDrawable): DurationAnimationDrawable {
+    val animation = DurationAnimationDrawable()
+    animation.isOneShot = true
+    for ((from, to) in faces.zipWithNext()) {
+      from.widths.forEach { animation.addFrame(it, FRAME_DURATION) }
+      animation.addFrame(edge, FRAME_DURATION)
+      to.widths.reversed().dropLast(1).forEach { animation.addFrame(it, FRAME_DURATION) }
     }
-    animations = generated
+    animation.addFrame(faces.last().widths.first(), FRAME_DURATION)
+    return animation
   }
 
   private fun resizeBitmapDrawable(
@@ -187,245 +212,37 @@ class AnimationHelper @Inject constructor(
     return comboImageBitmap.toDrawable(resources)
   }
 
-  private fun generateAnimatedDrawable(
-    a4: BitmapDrawable,
-    a3: BitmapDrawable,
-    a2: BitmapDrawable,
-    a1: BitmapDrawable,
-    b4: BitmapDrawable,
-    b3: BitmapDrawable,
-    b2: BitmapDrawable,
-    b1: BitmapDrawable,
-    edge: BitmapDrawable,
-    permutation: Permutation
-  ): DurationAnimationDrawable? {
-    val animation = DurationAnimationDrawable()
-    animation.isOneShot = true
-
-    when (permutation) {
-      HEADS_HEADS -> {
-        // Begin Flip 1
-        animation.addFrame(a4, FRAME_DURATION)
-        animation.addFrame(a3, FRAME_DURATION)
-        animation.addFrame(a2, FRAME_DURATION)
-        animation.addFrame(a1, FRAME_DURATION)
-        animation.addFrame(edge, FRAME_DURATION)
-        animation.addFrame(b1, FRAME_DURATION)
-        animation.addFrame(b2, FRAME_DURATION)
-        animation.addFrame(b3, FRAME_DURATION)
-        animation.addFrame(b4, FRAME_DURATION)
-        animation.addFrame(b3, FRAME_DURATION)
-        animation.addFrame(b2, FRAME_DURATION)
-        animation.addFrame(b1, FRAME_DURATION)
-        animation.addFrame(edge, FRAME_DURATION)
-        animation.addFrame(a1, FRAME_DURATION)
-        animation.addFrame(a2, FRAME_DURATION)
-        animation.addFrame(a3, FRAME_DURATION)
-        // Begin Flip 2
-        animation.addFrame(a4, FRAME_DURATION)
-        animation.addFrame(a3, FRAME_DURATION)
-        animation.addFrame(a2, FRAME_DURATION)
-        animation.addFrame(a1, FRAME_DURATION)
-        animation.addFrame(edge, FRAME_DURATION)
-        animation.addFrame(b1, FRAME_DURATION)
-        animation.addFrame(b2, FRAME_DURATION)
-        animation.addFrame(b3, FRAME_DURATION)
-        animation.addFrame(b4, FRAME_DURATION)
-        animation.addFrame(b3, FRAME_DURATION)
-        animation.addFrame(b2, FRAME_DURATION)
-        animation.addFrame(b1, FRAME_DURATION)
-        animation.addFrame(edge, FRAME_DURATION)
-        animation.addFrame(a1, FRAME_DURATION)
-        animation.addFrame(a2, FRAME_DURATION)
-        animation.addFrame(a3, FRAME_DURATION)
-        // Begin Flip 3
-        animation.addFrame(a4, FRAME_DURATION)
-        animation.addFrame(a3, FRAME_DURATION)
-        animation.addFrame(a2, FRAME_DURATION)
-        animation.addFrame(a1, FRAME_DURATION)
-        animation.addFrame(edge, FRAME_DURATION)
-        animation.addFrame(b1, FRAME_DURATION)
-        animation.addFrame(b2, FRAME_DURATION)
-        animation.addFrame(b3, FRAME_DURATION)
-        animation.addFrame(b4, FRAME_DURATION)
-        animation.addFrame(b3, FRAME_DURATION)
-        animation.addFrame(b2, FRAME_DURATION)
-        animation.addFrame(b1, FRAME_DURATION)
-        animation.addFrame(edge, FRAME_DURATION)
-        animation.addFrame(a1, FRAME_DURATION)
-        animation.addFrame(a2, FRAME_DURATION)
-        animation.addFrame(a3, FRAME_DURATION)
-        animation.addFrame(a4, FRAME_DURATION)
-      }
-      HEADS_TAILS -> {
-        // Begin Flip 1
-        animation.addFrame(a4, FRAME_DURATION)
-        animation.addFrame(a3, FRAME_DURATION)
-        animation.addFrame(a2, FRAME_DURATION)
-        animation.addFrame(a1, FRAME_DURATION)
-        animation.addFrame(edge, FRAME_DURATION)
-        animation.addFrame(b1, FRAME_DURATION)
-        animation.addFrame(b2, FRAME_DURATION)
-        animation.addFrame(b3, FRAME_DURATION)
-        animation.addFrame(b4, FRAME_DURATION)
-        animation.addFrame(b3, FRAME_DURATION)
-        animation.addFrame(b2, FRAME_DURATION)
-        animation.addFrame(b1, FRAME_DURATION)
-        animation.addFrame(edge, FRAME_DURATION)
-        animation.addFrame(a1, FRAME_DURATION)
-        animation.addFrame(a2, FRAME_DURATION)
-        animation.addFrame(a3, FRAME_DURATION)
-        // Begin Flip 2
-        animation.addFrame(a4, FRAME_DURATION)
-        animation.addFrame(a3, FRAME_DURATION)
-        animation.addFrame(a2, FRAME_DURATION)
-        animation.addFrame(a1, FRAME_DURATION)
-        animation.addFrame(edge, FRAME_DURATION)
-        animation.addFrame(b1, FRAME_DURATION)
-        animation.addFrame(b2, FRAME_DURATION)
-        animation.addFrame(b3, FRAME_DURATION)
-        animation.addFrame(b4, FRAME_DURATION)
-        animation.addFrame(b3, FRAME_DURATION)
-        animation.addFrame(b2, FRAME_DURATION)
-        animation.addFrame(b1, FRAME_DURATION)
-        animation.addFrame(edge, FRAME_DURATION)
-        animation.addFrame(a1, FRAME_DURATION)
-        animation.addFrame(a2, FRAME_DURATION)
-        animation.addFrame(a3, FRAME_DURATION)
-        // Begin Flip 3 (half flip)
-        animation.addFrame(a4, FRAME_DURATION)
-        animation.addFrame(a3, FRAME_DURATION)
-        animation.addFrame(a2, FRAME_DURATION)
-        animation.addFrame(a1, FRAME_DURATION)
-        animation.addFrame(edge, FRAME_DURATION)
-        animation.addFrame(b1, FRAME_DURATION)
-        animation.addFrame(b2, FRAME_DURATION)
-        animation.addFrame(b3, FRAME_DURATION)
-        animation.addFrame(b4, FRAME_DURATION)
-      }
-      TAILS_HEADS -> {
-        // Begin Flip 1
-        animation.addFrame(b4, FRAME_DURATION)
-        animation.addFrame(b3, FRAME_DURATION)
-        animation.addFrame(b2, FRAME_DURATION)
-        animation.addFrame(b1, FRAME_DURATION)
-        animation.addFrame(edge, FRAME_DURATION)
-        animation.addFrame(a1, FRAME_DURATION)
-        animation.addFrame(a2, FRAME_DURATION)
-        animation.addFrame(a3, FRAME_DURATION)
-        animation.addFrame(a4, FRAME_DURATION)
-        animation.addFrame(a3, FRAME_DURATION)
-        animation.addFrame(a2, FRAME_DURATION)
-        animation.addFrame(a1, FRAME_DURATION)
-        animation.addFrame(edge, FRAME_DURATION)
-        animation.addFrame(b1, FRAME_DURATION)
-        animation.addFrame(b2, FRAME_DURATION)
-        animation.addFrame(b3, FRAME_DURATION)
-        // Begin Flip 2
-        animation.addFrame(b4, FRAME_DURATION)
-        animation.addFrame(b3, FRAME_DURATION)
-        animation.addFrame(b2, FRAME_DURATION)
-        animation.addFrame(b1, FRAME_DURATION)
-        animation.addFrame(edge, FRAME_DURATION)
-        animation.addFrame(a1, FRAME_DURATION)
-        animation.addFrame(a2, FRAME_DURATION)
-        animation.addFrame(a3, FRAME_DURATION)
-        animation.addFrame(a4, FRAME_DURATION)
-        animation.addFrame(a3, FRAME_DURATION)
-        animation.addFrame(a2, FRAME_DURATION)
-        animation.addFrame(a1, FRAME_DURATION)
-        animation.addFrame(edge, FRAME_DURATION)
-        animation.addFrame(b1, FRAME_DURATION)
-        animation.addFrame(b2, FRAME_DURATION)
-        animation.addFrame(b3, FRAME_DURATION)
-        // Begin Flip 3 (half flip)
-        animation.addFrame(b4, FRAME_DURATION)
-        animation.addFrame(b3, FRAME_DURATION)
-        animation.addFrame(b2, FRAME_DURATION)
-        animation.addFrame(b1, FRAME_DURATION)
-        animation.addFrame(edge, FRAME_DURATION)
-        animation.addFrame(a1, FRAME_DURATION)
-        animation.addFrame(a2, FRAME_DURATION)
-        animation.addFrame(a3, FRAME_DURATION)
-        animation.addFrame(a4, FRAME_DURATION)
-      }
-      TAILS_TAILS -> {
-        // Begin Flip 1
-        animation.addFrame(b4, FRAME_DURATION)
-        animation.addFrame(b3, FRAME_DURATION)
-        animation.addFrame(b2, FRAME_DURATION)
-        animation.addFrame(b1, FRAME_DURATION)
-        animation.addFrame(edge, FRAME_DURATION)
-        animation.addFrame(a1, FRAME_DURATION)
-        animation.addFrame(a2, FRAME_DURATION)
-        animation.addFrame(a3, FRAME_DURATION)
-        animation.addFrame(a4, FRAME_DURATION)
-        animation.addFrame(a3, FRAME_DURATION)
-        animation.addFrame(a2, FRAME_DURATION)
-        animation.addFrame(a1, FRAME_DURATION)
-        animation.addFrame(edge, FRAME_DURATION)
-        animation.addFrame(b1, FRAME_DURATION)
-        animation.addFrame(b2, FRAME_DURATION)
-        animation.addFrame(b3, FRAME_DURATION)
-        // Begin Flip 2
-        animation.addFrame(b4, FRAME_DURATION)
-        animation.addFrame(b3, FRAME_DURATION)
-        animation.addFrame(b2, FRAME_DURATION)
-        animation.addFrame(b1, FRAME_DURATION)
-        animation.addFrame(edge, FRAME_DURATION)
-        animation.addFrame(a1, FRAME_DURATION)
-        animation.addFrame(a2, FRAME_DURATION)
-        animation.addFrame(a3, FRAME_DURATION)
-        animation.addFrame(a4, FRAME_DURATION)
-        animation.addFrame(a3, FRAME_DURATION)
-        animation.addFrame(a2, FRAME_DURATION)
-        animation.addFrame(a1, FRAME_DURATION)
-        animation.addFrame(edge, FRAME_DURATION)
-        animation.addFrame(b1, FRAME_DURATION)
-        animation.addFrame(b2, FRAME_DURATION)
-        animation.addFrame(b3, FRAME_DURATION)
-        // Begin Flip 3
-        animation.addFrame(b4, FRAME_DURATION)
-        animation.addFrame(b3, FRAME_DURATION)
-        animation.addFrame(b2, FRAME_DURATION)
-        animation.addFrame(b1, FRAME_DURATION)
-        animation.addFrame(edge, FRAME_DURATION)
-        animation.addFrame(a1, FRAME_DURATION)
-        animation.addFrame(a2, FRAME_DURATION)
-        animation.addFrame(a3, FRAME_DURATION)
-        animation.addFrame(a4, FRAME_DURATION)
-        animation.addFrame(a3, FRAME_DURATION)
-        animation.addFrame(a2, FRAME_DURATION)
-        animation.addFrame(a1, FRAME_DURATION)
-        animation.addFrame(edge, FRAME_DURATION)
-        animation.addFrame(b1, FRAME_DURATION)
-        animation.addFrame(b2, FRAME_DURATION)
-        animation.addFrame(b3, FRAME_DURATION)
-        animation.addFrame(b4, FRAME_DURATION)
-      }
-      // UNKNOWN, and anything added to the enum later, has no flip to draw
-      else -> {
-        return null
-      }
-    }
-    return animation
-  }
-
   enum class Permutation {
     HEADS_HEADS,
     HEADS_TAILS,
     TAILS_HEADS,
     TAILS_TAILS,
+
+    // from the placeholder coin, which only the first half turn shows
+    UNKNOWN_HEADS,
+    UNKNOWN_TAILS,
     UNKNOWN;
 
-    companion object {
-      /** The permutation whose last frame is [value]: the flip that leaves that face showing. */
-      fun landingOn(value: Coin.Value): Permutation =
-        when (value) {
-          Coin.Value.HEADS -> HEADS_HEADS
-          Coin.Value.TAILS -> TAILS_TAILS
-          Coin.Value.UNKNOWN -> UNKNOWN
+    /**
+     * The faces the coin shows in turn, from the one it starts on to the one it lands on: six half
+     * turns when it lands where it started and five when it changes face, so every flip lasts as
+     * long as it always has. Null for [UNKNOWN], which has no flip to draw.
+     */
+    internal fun <T> faces(heads: T, tails: T, placeholder: T): List<T>? {
+      val (start, landing) =
+        when (this) {
+          HEADS_HEADS -> heads to heads
+          HEADS_TAILS -> heads to tails
+          TAILS_HEADS -> tails to heads
+          TAILS_TAILS -> tails to tails
+          UNKNOWN_HEADS -> placeholder to heads
+          UNKNOWN_TAILS -> placeholder to tails
+          UNKNOWN -> return null
         }
+      val other = if (landing == heads) tails else heads
+      val halfTurns = if (start == landing) 6 else 5
+      // the faces alternate counting back from the landing face, and the starting face goes first
+      return listOf(start) + (1..halfTurns).map { if ((halfTurns - it) % 2 == 0) landing else other }
     }
   }
 }

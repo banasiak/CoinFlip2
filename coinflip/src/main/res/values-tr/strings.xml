@@ -37,8 +37,6 @@
   <string name="settings_header_statistics_title">İstatistikler</string>
   <string name="settings_item_animation_summary">Dönen parayı göster</string>
   <string name="settings_item_animation_title">Animasyon</string>
-  <string name="settings_item_clear_result_summary">Uygulama açıldığında her zaman ? göster</string>
-  <string name="settings_item_clear_result_title">Önceki sonucu gizle</string>
   <string name="settings_item_coin_empty">Eşleşen madeni para yok</string>
   <string name="settings_item_coin_favorite_add">%1$s favorilere ekle</string>
   <string name="settings_item_coin_favorite_pinned">%1$s her zaman favorilerde</string>
@@ -88,6 +86,7 @@
   <string name="sound_style_modern">Modern</string>
   <string name="source_code">GitHub\'daki kaynak kodu</string>
   <string name="stats_reset_message">İstatistikler sıfırlandı</string>
+  <string name="current_streak">Güncel seri</string>
   <string name="streak">SERİ</string>
   <string name="streak_content_description">%1$d ardışık</string>
   <string name="streak_face">%1$s: %2$s</string>

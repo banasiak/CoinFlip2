@@ -37,8 +37,6 @@
   <string name="settings_header_statistics_title">Estadísticas</string>
   <string name="settings_item_animation_summary">Renderizar moneda giratoria</string>
   <string name="settings_item_animation_title">Animación</string>
-  <string name="settings_item_clear_result_summary">Mostrar siempre el ? al abrir la aplicación</string>
-  <string name="settings_item_clear_result_title">Ocultar el resultado anterior</string>
   <string name="settings_item_coin_empty">No hay monedas coincidentes</string>
   <string name="settings_item_coin_favorite_add">Añadir %1$s a favoritos</string>
   <string name="settings_item_coin_favorite_pinned">%1$s siempre está en favoritos</string>
@@ -88,6 +86,7 @@
   <string name="sound_style_modern">Moderno</string>
   <string name="source_code">Código fuente en GitHub</string>
   <string name="stats_reset_message">Las estadísticas se han restablecido</string>
+  <string name="current_streak">Racha actual</string>
   <string name="streak">RACHA</string>
   <string name="streak_content_description">%1$d seguidos</string>
   <string name="streak_face">%1$s: %2$s</string>

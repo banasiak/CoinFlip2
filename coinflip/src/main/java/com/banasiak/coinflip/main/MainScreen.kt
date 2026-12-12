@@ -1,13 +1,12 @@
 package com.banasiak.coinflip.main
 
 import android.content.res.Configuration
-import android.graphics.Paint
-import android.graphics.Rect
-import android.graphics.Typeface
 import android.widget.ImageView
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
-import androidx.compose.foundation.Canvas
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -50,18 +49,20 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.layout.SubcomposeLayout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.tooling.preview.PreviewLightDark
 import androidx.compose.ui.unit.Density
@@ -79,10 +80,10 @@ import com.banasiak.coinflip.extensions.formatNumber
 import com.banasiak.coinflip.ui.DurationAnimationDrawable
 import com.banasiak.coinflip.ui.theme.AppTheme
 import com.banasiak.coinflip.ui.theme.Dimen
+import com.banasiak.coinflip.ui.theme.faceColor
 import com.banasiak.coinflip.ui.theme.headsColor
 import com.banasiak.coinflip.ui.theme.tailsColor
 import com.banasiak.coinflip.util.AnimationHelper
-import kotlin.math.min
 
 @Composable
 fun MainScreen(
@@ -267,19 +268,16 @@ private fun DetailsBlock(state: MainState, postAction: (MainAction) -> Unit, lan
       if (state.statsVisible) {
         StatsRow(state, landscape)
       }
-      if (state.resetVisible) {
-        Button(
-          modifier = Modifier.padding(vertical = if (landscape) Dimen.small else Dimen.medium),
-          onClick = { postAction(MainAction.ResetStats) }
-        ) {
-          Text(stringResource(R.string.reset_stats))
-        }
+      if (state.streakVisible || state.resetVisible) {
+        StreakOrReset(state, postAction, landscape)
       }
     }
   }
 }
 
-private const val PLACEHOLDER_GLYPH = "?"
+private const val PLACEHOLDER_DESCRIPTION = "?"
+
+private const val SLOT_FADE_MS = 300
 
 private const val TABLET_DETAILS_SCALE = 1.5f
 
@@ -292,9 +290,6 @@ private val PHONE_DETAILS_WIDTH = 360.dp
 private const val PROBE_COUNT = 9_999_999L
 
 private const val FIT_PROBE = "fitProbe"
-
-// backs the glyph off the ~97% of its box the fit below lands on, so it does not crowd the coin
-private const val PLACEHOLDER_FILL_RATIO = 0.9f
 
 // a multiplication sign and a numeral, so the run needs no translating; the words are left to the
 // content description, which keeps a plural rule per locale out of the most visible text in the app
@@ -314,6 +309,9 @@ private const val RESULT_LINE_HEIGHT_RATIO = 1.25f
 @Composable
 private fun CoinImage(state: MainState, flipToken: Int, modifier: Modifier, coinPadding: Dp) {
   val imageViewRef = remember { mutableStateOf<ImageView?>(null) }
+  // the last flip started on a view; a view built for a flip that hasn't started yet is replacing
+  // the placeholder
+  var startedToken by remember { mutableIntStateOf(0) }
 
   Box(
     modifier = modifier,
@@ -321,45 +319,15 @@ private fun CoinImage(state: MainState, flipToken: Int, modifier: Modifier, coin
   ) {
     when (state.coinImageType) {
       CoinImageType.PLACEHOLDER -> {
-        val glyphColor = MaterialTheme.colorScheme.primary
-        Canvas(
+        Image(
+          painter = painterResource(R.drawable.coin_placeholder),
+          contentDescription = PLACEHOLDER_DESCRIPTION,
           modifier =
             Modifier
               .fillMaxSize()
-              // the same inset the coin gets, so the glyph fills exactly the coin's bounds
+              // the same inset the coin gets, so the two are drawn at one size
               .padding(coinPadding)
-              // a Canvas has no semantics of its own; announce what a Text normally would
-              .semantics { contentDescription = PLACEHOLDER_GLYPH }
-        ) {
-          val box = size
-          val paint =
-            Paint().apply {
-              isAntiAlias = true
-              color = glyphColor.toArgb()
-              typeface = Typeface.DEFAULT_BOLD
-              textSize = box.minDimension
-            }
-          val ink = Rect()
-          // A font size is not a glyph size: '?' inks barely three quarters of its em box and none
-          // of its width, so scale by what was measured rather than by a guessed fraction. This
-          // lands the glyph at ~97% of the box; getTextBounds reports a slightly larger rect than
-          // the glyph actually paints, and iterating the fit does not close that last few percent.
-          paint.getTextBounds(PLACEHOLDER_GLYPH, 0, PLACEHOLDER_GLYPH.length, ink)
-          paint.textSize *=
-            min(
-              box.width / ink.width().coerceAtLeast(1),
-              box.height / ink.height().coerceAtLeast(1)
-            ) * PLACEHOLDER_FILL_RATIO
-          paint.getTextBounds(PLACEHOLDER_GLYPH, 0, PLACEHOLDER_GLYPH.length, ink)
-          // drawText puts the origin on the baseline with the ink sitting asymmetrically around it,
-          // so centering the text run leaves the glyph high; center the measured ink box instead
-          drawContext.canvas.nativeCanvas.drawText(
-            PLACEHOLDER_GLYPH,
-            box.width / 2f - ink.exactCenterX(),
-            box.height / 2f - ink.exactCenterY(),
-            paint
-          )
-        }
+        )
       }
       else -> {
         AndroidView(
@@ -376,8 +344,10 @@ private fun CoinImage(state: MainState, flipToken: Int, modifier: Modifier, coin
               // a view built here is never mid-flip -- the running animation belonged to the view
               // that has gone -- so seed it with the landed face. CoinImageType.ANIMATION is a
               // no-op in update below, which would otherwise leave a view recreated by navigation
-              // blank until the next state change
-              setImageDrawable(state.animation?.getLastFrame())
+              // blank until the next state change. The exception is a flip about to start, from
+              // the placeholder, where the landed face would show the result a frame early
+              val starting = state.coinImageType == CoinImageType.ANIMATION && flipToken != startedToken
+              setImageDrawable(if (starting) state.animation?.getFrame(0) else state.animation?.getLastFrame())
             }.also { imageViewRef.value = it }
           },
           update = { imageView ->
@@ -406,21 +376,17 @@ private fun CoinImage(state: MainState, flipToken: Int, modifier: Modifier, coin
       imageView.background = animation
       animation.stop()
       animation.start()
+      startedToken = flipToken
     }
   }
 }
 
 @Composable
 private fun ResultText(state: MainState, landscape: Boolean) {
-  val resultColor =
-    when (state.result.value) {
-      Coin.Value.HEADS -> MaterialTheme.colorScheme.headsColor
-      Coin.Value.TAILS -> MaterialTheme.colorScheme.tailsColor
-      else -> MaterialTheme.colorScheme.primary
-    }
+  val resultColor = state.result.value.faceColor()
   val baseFontSize = if (landscape) 56.sp else 72.sp
   val label = state.result.customLabel ?: stringResource(state.result.value.string)
-  val streakVisible = state.streakVisible && state.streakCount >= MIN_DRAWN_STREAK
+  val streakVisible = state.drawsRun(state.streakCount)
   val streakText = "$STREAK_PREFIX${state.streakCount}"
   val streakDescription = stringResource(R.string.streak_content_description, state.streakCount)
 
@@ -517,6 +483,82 @@ private fun InstructionsText(state: MainState, landscape: Boolean) {
     style = MaterialTheme.typography.titleMedium,
     textAlign = TextAlign.Center
   )
+}
+
+// Current Streak and Quick Stats Reset share one slot under the counts: the run standing when the app
+// opens, which the first flip fades out, and the button fading in where it was. Both are always laid
+// out, so the slot is as tall as the taller of the two and nothing below it moves
+@Composable
+private fun StreakOrReset(state: MainState, postAction: (MainAction) -> Unit, landscape: Boolean) {
+  val streakShown = state.drawsRun(state.standingStreak)
+  val resetShown = state.resetVisible && !streakShown
+  val streakAlpha by animateFloatAsState(if (streakShown) 1f else 0f, tween(SLOT_FADE_MS), label = "streak")
+  val resetAlpha by animateFloatAsState(if (resetShown) 1f else 0f, tween(SLOT_FADE_MS), label = "reset")
+  Box(
+    modifier =
+      Modifier.padding(
+        top = if (landscape) Dimen.medium else Dimen.medium + Dimen.small,
+        bottom = if (landscape) Dimen.small else Dimen.medium
+      ),
+    contentAlignment = Alignment.Center
+  ) {
+    if (state.streakVisible) {
+      CurrentStreak(state, streakShown, Modifier.graphicsLayer { alpha = streakAlpha })
+    }
+    if (state.resetVisible) {
+      Button(
+        modifier =
+          Modifier
+            .graphicsLayer { alpha = resetAlpha }
+            .then(if (resetShown) Modifier else Modifier.clearAndSetSemantics { }),
+        enabled = resetShown,
+        onClick = { postAction(MainAction.ResetStats) }
+      ) {
+        Text(stringResource(R.string.reset_stats))
+      }
+    }
+  }
+}
+
+@Composable
+private fun CurrentStreak(state: MainState, shown: Boolean, modifier: Modifier) {
+  // the first flip zeroes the run the moment it starts, so the section draws the last run it showed
+  // while it fades, rather than '×0'. A plain holder, not snapshot state, since it is written during
+  // composition
+  val shownRun = remember { arrayOf(state.stats.streakValue to state.standingStreak) }
+  if (shown) shownRun[0] = state.stats.streakValue to state.standingStreak
+  val (face, count) = shownRun[0]
+  val faceLabel =
+    when (face) {
+      Coin.Value.HEADS -> state.labels.first ?: stringResource(R.string.heads)
+      Coin.Value.TAILS -> state.labels.second ?: stringResource(R.string.tails)
+      Coin.Value.UNKNOWN -> ""
+    }
+  val faceColor = face.faceColor()
+  val title = stringResource(R.string.current_streak)
+  val description = stringResource(R.string.streak_content_description, count)
+  Column(
+    modifier =
+      modifier
+        .fillMaxWidth()
+        .padding(horizontal = Dimen.medium)
+        .clearAndSetSemantics { if (shown) contentDescription = "$title: $faceLabel, $description" },
+    horizontalAlignment = Alignment.CenterHorizontally
+  ) {
+    Text(
+      text = title,
+      style = MaterialTheme.typography.labelLarge,
+      color = MaterialTheme.colorScheme.onSurfaceVariant
+    )
+    Text(
+      text = "$faceLabel $STREAK_PREFIX$count",
+      style = MaterialTheme.typography.titleLarge,
+      color = faceColor,
+      // one line however long the custom label is, so the slot keeps its height
+      maxLines = 1,
+      overflow = TextOverflow.Ellipsis
+    )
+  }
 }
 
 @Composable

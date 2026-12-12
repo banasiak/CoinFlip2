@@ -44,7 +44,7 @@ class MainViewModel @Inject constructor(
   private val vibrationHelper: VibrationHelper,
   private val savedState: SavedStateHandle
 ) : ViewModel() {
-  private var state = savedState.restore() ?: seededState()
+  private var state = savedState.restore() ?: MainState()
     private set(value) {
       field = value
       // emit the new state when it changes
@@ -65,8 +65,8 @@ class MainViewModel @Inject constructor(
   // process death
   private var rimColors: AnimationHelper.RimColors? = null
 
-  // whether the next resume brings the app onto the screen rather than back from Settings; a new
-  // ViewModel is the app starting, cold or after process death
+  // whether the next resume is the app opening, which shows the placeholder, rather than a return
+  // from Settings. A new ViewModel means the app is starting, cold or after process death
   private var opening = true
 
   fun postAction(action: MainAction) {
@@ -83,11 +83,6 @@ class MainViewModel @Inject constructor(
       MainAction.TapDiagnostics -> _effectFlow.tryEmit(MainEffect.ToDiagnostics)
       MainAction.TapSettings -> _effectFlow.tryEmit(MainEffect.ToSettings)
     }
-  }
-
-  private fun seededState(): MainState {
-    val face = settings.loadStats().streakValue
-    return MainState(result = Coin.Result(face, AnimationHelper.Permutation.landingOn(face)))
   }
 
   private fun onResume() {
@@ -111,8 +106,8 @@ class MainViewModel @Inject constructor(
     // mid-flip, state.result already holds what the animation has not revealed yet: restoring the
     // "previous" state here shows the result the coin is about to land on
     if (!isFlipping) restoreDisplay(stats)
-    // spent even mid-flip, or the next return from Settings would clear the result as if the app
-    // had just opened
+    // cleared even mid-flip, or the next return from Settings would put the placeholder up as if
+    // the app had just opened
     opening = false
 
     generateAnimations()
@@ -120,23 +115,22 @@ class MainViewModel @Inject constructor(
 
   private fun restoreDisplay(stats: Stats) {
     val identity = animationHelper.identity(settings.coinPrefix)
-    val blank =
-      settings.coinPrefix == CoinType.RANDOM.prefix ||
-        // a null drawnCoin is a cold start, not a coin change: the face rebuilt from the persisted run
-        // is the last result, which belongs to whichever coin is selected now
-        (state.drawnCoin != null && state.drawnCoin != identity) ||
-        (opening && settings.clearResult)
+    val placeholder =
+      opening ||
+        // already showing from the previous resume, and a return from Settings keeps it
+        state.coinImageType == CoinImageType.PLACEHOLDER ||
+        settings.coinPrefix == CoinType.RANDOM.prefix ||
+        state.drawnCoin != identity
     val result =
-      if (blank) {
+      if (placeholder) {
+        // the result line names the face on the coin, and the placeholder has none
         Coin.Result(Coin.Value.UNKNOWN, AnimationHelper.Permutation.UNKNOWN, null)
       } else {
         // the label can have been edited in Settings while the screen was away; the face it names has not
         state.result.copy(customLabel = state.result.value.customLabel(settings))
       }
-    // the flip animation starts from the face the coin holds, so it has to be the one on screen
-    coin.restoreFace(result.value)
 
-    val animation = animationHelper.animations[result.permutation]
+    val animation = if (placeholder) null else animationHelper.animations[result.permutation]
     state =
       state.copy(
         animation = animation,
@@ -146,9 +140,8 @@ class MainViewModel @Inject constructor(
         resultVisible = settings.textEnabled && result.value != Coin.Value.UNKNOWN,
         headsCount = stats.count(Coin.Value.HEADS),
         tailsCount = stats.count(Coin.Value.TAILS),
-        // keyed on the face on screen, not on blank: a ? kept from an earlier resume has no run, and
-        // the screen draws a run even with no result beside it
-        streakCount = if (result.value == Coin.Value.UNKNOWN) 0 else stats.streak
+        streakCount = if (result.value == Coin.Value.UNKNOWN) 0 else stats.streak,
+        standingStreak = if (placeholder) stats.streak else 0
       )
   }
 
@@ -167,6 +160,9 @@ class MainViewModel @Inject constructor(
     // set before launching so the guard doesn't depend on the coroutine dispatching immediately
     isFlipping = true
     viewModelScope.launch {
+      // the animation starts from the face the coin holds, so it has to be the one on screen. The
+      // Diagnostics sheet flips the same coin without pausing this screen
+      coin.restoreFace(if (state.coinImageType == CoinImageType.PLACEHOLDER) Coin.Value.UNKNOWN else state.result.value)
       // the heart and soul of this entire endeavor
       val result = coin.flip()
 
@@ -200,7 +196,8 @@ class MainViewModel @Inject constructor(
           resultVisible = false,
           shakeEnabled = false,
           stats = stats,
-          streakCount = 0
+          streakCount = 0,
+          standingStreak = 0
         )
       _effectFlow.emit(MainEffect.FlipCoin)
 
@@ -280,7 +277,8 @@ class MainViewModel @Inject constructor(
   }
 
   private fun showFace() {
-    if (isFlipping) return
+    // the placeholder is never swapped for a face that loaded behind it; only the next flip replaces it
+    if (isFlipping || state.coinImageType == CoinImageType.PLACEHOLDER) return
     val animation = animationHelper.animations[state.result.permutation] ?: return
     state = state.copy(animation = animation, coinImageType = CoinImageType.IMAGE)
   }
@@ -293,7 +291,8 @@ class MainViewModel @Inject constructor(
         stats = stats,
         headsCount = stats.count(Coin.Value.HEADS),
         tailsCount = stats.count(Coin.Value.TAILS),
-        streakCount = stats.streak
+        streakCount = stats.streak,
+        standingStreak = 0
       )
   }
 }

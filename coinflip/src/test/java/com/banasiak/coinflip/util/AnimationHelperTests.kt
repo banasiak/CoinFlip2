@@ -2,7 +2,6 @@ package com.banasiak.coinflip.util
 
 import android.content.res.Resources
 import com.banasiak.coinflip.common.BuildInfo
-import com.banasiak.coinflip.common.Coin
 import com.banasiak.coinflip.common.CoinType
 import com.banasiak.coinflip.common.CustomCoin
 import io.mockk.every
@@ -161,12 +160,18 @@ class AnimationHelperTests {
   }
 
   @Test
-  fun `a face resolves to the permutation that leaves it showing`() {
-    // the coin restored on resume is the last frame of one of these, and a result that was not
-    // flipped this session has no permutation of its own
-    AnimationHelper.Permutation.landingOn(Coin.Value.HEADS) shouldBeEqualTo AnimationHelper.Permutation.HEADS_HEADS
-    AnimationHelper.Permutation.landingOn(Coin.Value.TAILS) shouldBeEqualTo AnimationHelper.Permutation.TAILS_TAILS
-    AnimationHelper.Permutation.landingOn(Coin.Value.UNKNOWN) shouldBeEqualTo AnimationHelper.Permutation.UNKNOWN
+  fun `every flip shows the faces in turn and lands on its own`() {
+    fun faces(permutation: AnimationHelper.Permutation) = permutation.faces("H", "T", "?")?.joinToString("")
+
+    // six half turns to land where it started, five to change face, as the flip has always run
+    faces(AnimationHelper.Permutation.HEADS_HEADS) shouldBeEqualTo "HTHTHTH"
+    faces(AnimationHelper.Permutation.HEADS_TAILS) shouldBeEqualTo "HTHTHT"
+    faces(AnimationHelper.Permutation.TAILS_HEADS) shouldBeEqualTo "THTHTH"
+    faces(AnimationHelper.Permutation.TAILS_TAILS) shouldBeEqualTo "THTHTHT"
+    // the placeholder shows only for the first half turn, and the flip lasts as long as a change of face
+    faces(AnimationHelper.Permutation.UNKNOWN_HEADS) shouldBeEqualTo "?HTHTH"
+    faces(AnimationHelper.Permutation.UNKNOWN_TAILS) shouldBeEqualTo "?THTHT"
+    faces(AnimationHelper.Permutation.UNKNOWN) shouldBeEqualTo null
   }
 
   private fun rim(heads: Int, tails: Int) = AnimationHelper.RimColors(heads, tails)

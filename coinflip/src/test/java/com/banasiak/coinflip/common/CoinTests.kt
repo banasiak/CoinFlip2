@@ -115,16 +115,19 @@ class CoinTests {
   }
 
   @Test
-  fun `an unknown face leaves the coin on the one it holds`() {
-    // given nothing on screen for the coin to agree with
-    every { rng.nextBoolean() } returns true // heads
+  fun `a flip from the placeholder turns into the face it lands on`() {
+    // given the screen showing the placeholder coin
+    every { rng.nextBoolean() } returnsMany listOf(true, false, true) // heads, tails, heads
     val coin = Coin(rng, settings)
 
-    // when
+    // when it flips away from it
     coin.restoreFace(Coin.Value.UNKNOWN)
 
-    // then the default face is still what the flip comes from
-    coin.flip().permutation shouldBe AnimationHelper.Permutation.HEADS_HEADS
+    // then the first flip comes from the placeholder, and the ones after from the face it landed on
+    coin.flip().permutation shouldBe AnimationHelper.Permutation.UNKNOWN_HEADS
+    coin.flip().permutation shouldBe AnimationHelper.Permutation.HEADS_TAILS
+    coin.restoreFace(Coin.Value.UNKNOWN)
+    coin.flip().permutation shouldBe AnimationHelper.Permutation.UNKNOWN_HEADS
   }
 
   @Test
