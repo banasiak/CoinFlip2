@@ -45,6 +45,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -52,6 +53,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.layout.SubcomposeLayout
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -75,6 +78,7 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
 import com.banasiak.coinflip.R
+import com.banasiak.coinflip.SplashHandoff
 import com.banasiak.coinflip.common.Coin
 import com.banasiak.coinflip.extensions.formatNumber
 import com.banasiak.coinflip.ui.DurationAnimationDrawable
@@ -84,6 +88,9 @@ import com.banasiak.coinflip.ui.theme.faceColor
 import com.banasiak.coinflip.ui.theme.headsColor
 import com.banasiak.coinflip.ui.theme.tailsColor
 import com.banasiak.coinflip.util.AnimationHelper
+
+/** The launch's splash screen, told where the placeholder coin is drawn; null where there is none. */
+val LocalSplashHandoff = staticCompositionLocalOf<SplashHandoff?> { null }
 
 @Composable
 fun MainScreen(
@@ -319,6 +326,7 @@ private fun CoinImage(state: MainState, flipToken: Int, modifier: Modifier, coin
   ) {
     when (state.coinImageType) {
       CoinImageType.PLACEHOLDER -> {
+        val handoff = LocalSplashHandoff.current
         Image(
           painter = painterResource(R.drawable.coin_placeholder),
           contentDescription = PLACEHOLDER_DESCRIPTION,
@@ -327,6 +335,10 @@ private fun CoinImage(state: MainState, flipToken: Int, modifier: Modifier, coin
               .fillMaxSize()
               // the same inset the coin gets, so the two are drawn at one size
               .padding(coinPadding)
+              .onGloballyPositioned { coordinates ->
+                val bounds = coordinates.boundsInWindow()
+                handoff?.coin = SplashHandoff.Coin(bounds.center.x, bounds.center.y, bounds.minDimension)
+              }.graphicsLayer { alpha = if (handoff?.placeholderHidden == true) 0f else 1f }
         )
       }
       else -> {

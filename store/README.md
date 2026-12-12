@@ -144,6 +144,8 @@ standard library. It writes every copy of it, so none of them is edited by hand:
   `coinflip/src/debug/res/drawable`, the debug build's DEBUG band
 - `coin_placeholder.xml` in `coinflip/src/main/res/drawable`, the coin alone, cropped to its edge:
   the main screen's placeholder, which the app opens on
+- `icon_geometry.xml` in `coinflip/src/main/res/values`, the coin's diameter in the icon's units,
+  which the launch splash scales the icon by to land its coin on the placeholder
 - `ic_launcher-playstore.png`, the 512×512 store icon, full bleed: Play applies its own mask
 - `feature_graphic.png`, with the coin painted onto `feature_graphic_background.png` at the size and
   place of the coin already there
