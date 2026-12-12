@@ -62,7 +62,7 @@ twenty minutes. Leave the phone alone while it runs.
 
 | Shot | Screen |
 |---|---|
-| 1 | The main screen on first launch: the question mark, no flips yet |
+| 1 | The main screen on first launch: the question-mark coin, no flips yet |
 | 2 | A flip that landed on heads, with four heads and six tails so far |
 | 3 | Settings |
 | 4 | The coin picker, with favorites starred |
@@ -75,7 +75,9 @@ twenty minutes. Leave the phone alone while it runs.
 - A phone connected over adb whose screen is 1080×2424, the Pixel 9a's, at the default font size.
   Set `ANDROID_SERIAL` when more than one device is connected.
 - Android Studio, for its Pixel 9a device frame. It is looked for under `/opt/android/studio`, or
-  wherever `ANDROID_STUDIO` points.
+  wherever `ANDROID_STUDIO` points. A machine without Studio needs only the frame: the
+  `device-art-resources/pixel_9a` folder from Studio's Linux archive, extracted with its path, and
+  `ANDROID_STUDIO` pointing above it.
 - The Android SDK (`ANDROID_HOME`) with build-tools, for `zipalign` and `apksigner`, and the debug
   keystore that any debug build creates in `~/.android`.
 - ImageMagick built with WebP support, and Python 3.
@@ -88,7 +90,8 @@ twenty minutes. Leave the phone alone while it runs.
 It never touches an installed copy of the app. It builds its own, `com.banasiak.coinflip.screenshots`,
 into `build/screenshots`, installs it beside the real one, and uninstalls it at the end. Each shot's
 state is written straight into that copy's preferences, so the counts, the streak and the favorites
-are the same on every run.
+are the same on every run. The app opens on the placeholder, so shots 2 and 6 flip the coin, seeded
+one flip short, and seed and flip again until it lands on the face the shot shows.
 
 While it runs, it switches the phone to dark mode and turns on demo mode, which fixes the clock at
 5:00 and draws full signal. It sets the copy's language through Android's per-app language setting,

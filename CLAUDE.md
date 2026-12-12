@@ -862,6 +862,8 @@ things in the app reach into it:
   launch. Update `seed()` with either change, then look at the shots.
 - It finds its way around by labels that `store/scripts/labels.py` reads from the string resources,
   by key. Renaming one of those keys fails the run loudly, in `labels.py`.
+- It finds the placeholder by its content description, `?`, and taps it: the app opens on the
+  placeholder, so shots 2 and 6 flip the coin, reseeding until it lands on the face they show.
 - It knows a Diagnostic Test is over when TOTAL reads the number on the iterations button, which
   relies on the button showing `formatNumber()` of the run size followed by
   `diagnostics_iterations_summary`.
