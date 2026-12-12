@@ -54,7 +54,7 @@ function rng(seed) {
 
 // ---------------------------------------------------------------------------------------------
 // the flip itself, frame for frame as AnimationHelper builds it: a4..a1 are the heads face squashed
-// to 4/4..1/4 of its width, b4..b1 the tails face, e the edge
+// to 4/4..1/4 of its width, b4..b1 the tails face, u4..u1 the placeholder, e the edge
 
 const TURN_A = [['a', 4], ['a', 3], ['a', 2], ['a', 1], ['e', 0], ['b', 1], ['b', 2], ['b', 3], ['b', 4], ['b', 3], ['b', 2], ['b', 1], ['e', 0], ['a', 1], ['a', 2], ['a', 3]];
 const TURN_B = TURN_A.map(([s, k]) => [s === 'a' ? 'b' : s === 'b' ? 'a' : 'e', k]);
@@ -64,6 +64,10 @@ const SEQ = {
   TH: [...TURN_B, ...TURN_B, ...TURN_B.slice(0, 9)],
   TT: [...TURN_B, ...TURN_B, ...TURN_B, ['b', 4]],
 };
+// the first flip turns away from the placeholder: a change of face, with the placeholder showing for
+// its first half turn only
+SEQ.UH = SEQ.TH.map((f, i) => (i < 4 ? ['u', f[1]] : f));
+SEQ.UT = SEQ.HT.map((f, i) => (i < 4 ? ['u', f[1]] : f));
 
 // a flip is scheduled by the moment it lands: the app plays the landing sound and reveals the
 // result four frames before the animation ends (MainViewModel.flipCoin)
@@ -133,7 +137,7 @@ function drawFrame(coin, frame, cx, cy, d, alpha = 1) {
   if (side === 'e') {
     ctx.drawImage(coin.edge, cx - d / 2, cy - d / 2, d, d);
   } else {
-    const img = side === 'a' ? coin.heads : coin.tails;
+    const img = side === 'u' ? IMG.placeholder : side === 'a' ? coin.heads : coin.tails;
     const w = Math.max(1, d * k / 4);
     ctx.drawImage(img, cx - w / 2, cy - d / 2, w, d);
   }
@@ -170,6 +174,7 @@ async function setup() {
   const load = (src) => (cache[src] ??= loadImage(src));
   IMG.edge = await load(`${RES}drawable/edge.webp`);
   IMG.logo = await load('logo.png');
+  IMG.placeholder = await load('placeholder.png');
   COINS = await Promise.all(
     catalog.map(async (c) => ({ ...c, heads: await load(c.headsUrl), tails: await load(c.tailsUrl), edge: IMG.edge })),
   );
@@ -510,21 +515,9 @@ function gestureHandle(th) {
   ctx.restore();
 }
 
-// the '?' the main screen shows before the first flip, fitted to its measured ink as MainScreen does
-function placeholder(th, cx, cy, box) {
-  ctx.save();
-  ctx.font = font(box, 700);
-  let m = ctx.measureText('?');
-  const iw = m.actualBoundingBoxLeft + m.actualBoundingBoxRight;
-  const ih = m.actualBoundingBoxAscent + m.actualBoundingBoxDescent;
-  const size = box * Math.min(box / iw, box / ih) * 0.9;
-  ctx.font = font(size, 700);
-  m = ctx.measureText('?');
-  ctx.fillStyle = th.primary;
-  ctx.textAlign = 'left';
-  ctx.textBaseline = 'alphabetic';
-  ctx.fillText('?', cx - (m.actualBoundingBoxRight - m.actualBoundingBoxLeft) / 2, cy + (m.actualBoundingBoxAscent - m.actualBoundingBoxDescent) / 2);
-  ctx.restore();
+// the coin the main screen opens on: the launcher icon's coin, drawn by store/scripts/icon.py
+function placeholder(cx, cy, box) {
+  ctx.drawImage(IMG.placeholder, cx - box / 2, cy - box / 2, box, box);
 }
 
 // 'HEADS x7': the run sits beside the result at 0.55 of its size, the pair centred as one
@@ -558,7 +551,7 @@ function mainScreen(th, st) {
   ctx.fillRect(0, 0, SW, SH);
   statusBar(th);
   if (st.frame) drawFrame(st.coin, st.frame, SW / 2, COIN_Y, COIN_BOX);
-  else placeholder(th, SW / 2, COIN_Y, COIN_BOX);
+  else placeholder(SW / 2, COIN_Y, COIN_BOX);
   if (st.label) resultLine(SW / 2, RESULT_Y, st.label, st.streak, st.value === 'H' ? th.heads : th.tails, 72, st.streakScale ?? 1);
   txt('Tap/Shake to Flip Coin', SW / 2, centred(INSTR_Y, 16), { size: 16, weight: 500, color: th.on, ls: 0.15 });
   statsRow(th, st.labels ?? ['HEADS', 'TAILS'], st.heads, st.tails);
@@ -743,7 +736,7 @@ function sceneBrand(t) {
 const COPY_TAP = [TAP + 0.2, TAP + 3.35];
 const COPY_SHAKE = [TAP + 3.6, TAP + 6.85];
 const COPY_SCORE = TAP + 7.1;
-const TAP_FLIPS = [mkFlip('HH', TAP + 2.5), mkFlip('HT', TAP + 6.0), mkFlip('TH', TAP + 8.5)];
+const TAP_FLIPS = [mkFlip('UH', TAP + 2.5), mkFlip('HT', TAP + 6.0), mkFlip('TH', TAP + 8.5)];
 const TAP_AT = TAP_FLIPS[0].t0 - 0.05;
 const SHAKE = [TAP_FLIPS[1].t0 - 0.71, TAP_FLIPS[1].t0 - 0.01];
 cue(TAP, 'rise');
@@ -1023,7 +1016,7 @@ const SLIDE_1 = [C + 1.85, C + 2.2];
 const DRAG = [C + 2.4, C + 3.0];
 const OK_2 = C + 3.2;
 const BACK = [C + 3.3, C + 3.75];
-const CUSTOM_FLIPS = [mkFlip('HT', C + 5.0), mkFlip('TH', C + 8.0)];
+const CUSTOM_FLIPS = [mkFlip('UT', C + 5.0), mkFlip('TH', C + 8.0)];
 const TAP_2 = CUSTOM_FLIPS[0].t0 - 0.16;
 const RETYPE = [C + 5.9, C + 6.4];
 cue(C, 'cut');

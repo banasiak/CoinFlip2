@@ -9,8 +9,10 @@ artwork and a re-render picks it up. The one coin never shown is
 Claude Code, an easter egg rather than a real coin (`OFF_WALL` in `sizzle.js`). The catalog count
 still includes it, so the number on screen matches what the app ships.
 
-The logo is `logo.png`, the app icon's foreground, which `store/scripts/icon.py` writes along with
-the icon itself. Rerun that script, not anything here, to change it.
+The logo is `logo.png`, the app icon's foreground, and the coin the phone's main screen opens on is
+`placeholder.png`, the icon's coin alone. `store/scripts/icon.py` writes both along with the icon
+itself. Rerun that script, not anything here, to change them. A flip from the placeholder, `UH` or
+`UT`, shows it for the first half turn, as the app's first flip does.
 
 ```bash
 cd promo

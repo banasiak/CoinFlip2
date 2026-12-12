@@ -489,6 +489,15 @@ def main():
   feature.write_png(path, alpha=False)
   print(os.path.relpath(path, ROOT))
 
+  # the promo video's placeholder: the coin alone, edge to edge like coin_placeholder.xml, at 400px,
+  # a little over the largest the video draws it (its 283dp coin box with the phone zoomed 1.3x)
+  coin = Image(400, 400)
+  scale = 400 / COIN_EXTENT
+  coin.draw(coin_layers(), -COIN_ORIGIN * scale, -COIN_ORIGIN * scale, scale)
+  path = os.path.join(ROOT, 'promo', 'placeholder.png')
+  coin.write_png(path)
+  print(os.path.relpath(path, ROOT))
+
   # the whole 108-unit foreground at 432px, as the promo video's logo has always been drawn from
   logo = Image(432, 432)
   logo.draw(coin_layers(), 0, 0, 4)
