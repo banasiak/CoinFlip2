@@ -44,9 +44,11 @@ import androidx.compose.ui.tooling.preview.PreviewLightDark
 import androidx.compose.ui.unit.Dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.banasiak.coinflip.R
+import com.banasiak.coinflip.common.Coin
 import com.banasiak.coinflip.extensions.formatNumber
 import com.banasiak.coinflip.ui.TextInputDialog
 import com.banasiak.coinflip.ui.digitsOnly
+import com.banasiak.coinflip.ui.label
 import com.banasiak.coinflip.ui.rememberEditableValue
 import com.banasiak.coinflip.ui.theme.AppTheme
 import com.banasiak.coinflip.ui.theme.Dimen
@@ -141,7 +143,7 @@ fun DiagnosticsView(state: DiagnosticsState, postAction: (DiagnosticsAction) -> 
           Column(verticalArrangement = Arrangement.spacedBy(Dimen.small)) {
             StatRow {
               StatCard(
-                caption = state.labels.first ?: stringResource(R.string.heads),
+                caption = Coin.Value.HEADS.label(state.labels),
                 value = state.headsRatio,
                 valueStyle = valueStyle,
                 detailStyle = detailStyle,
@@ -149,7 +151,7 @@ fun DiagnosticsView(state: DiagnosticsState, postAction: (DiagnosticsAction) -> 
                 color = headsColor
               )
               StatCard(
-                caption = state.labels.second ?: stringResource(R.string.tails),
+                caption = Coin.Value.TAILS.label(state.labels),
                 value = state.tailsRatio,
                 valueStyle = valueStyle,
                 detailStyle = detailStyle,

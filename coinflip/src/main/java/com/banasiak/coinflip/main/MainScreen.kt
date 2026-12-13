@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
@@ -82,6 +83,7 @@ import com.banasiak.coinflip.SplashHandoff
 import com.banasiak.coinflip.common.Coin
 import com.banasiak.coinflip.extensions.formatNumber
 import com.banasiak.coinflip.ui.DurationAnimationDrawable
+import com.banasiak.coinflip.ui.label
 import com.banasiak.coinflip.ui.theme.AppTheme
 import com.banasiak.coinflip.ui.theme.Dimen
 import com.banasiak.coinflip.ui.theme.faceColor
@@ -540,12 +542,7 @@ private fun CurrentStreak(state: MainState, shown: Boolean, modifier: Modifier) 
   val shownRun = remember { arrayOf(state.stats.streakValue to state.standingStreak) }
   if (shown) shownRun[0] = state.stats.streakValue to state.standingStreak
   val (face, count) = shownRun[0]
-  val faceLabel =
-    when (face) {
-      Coin.Value.HEADS -> state.labels.first ?: stringResource(R.string.heads)
-      Coin.Value.TAILS -> state.labels.second ?: stringResource(R.string.tails)
-      Coin.Value.UNKNOWN -> ""
-    }
+  val faceLabel = face.label(state.labels)
   val faceColor = face.faceColor()
   val title = stringResource(R.string.current_streak)
   val description = stringResource(R.string.streak_content_description, count)
@@ -575,47 +572,39 @@ private fun CurrentStreak(state: MainState, shown: Boolean, modifier: Modifier) 
 
 @Composable
 private fun StatsRow(state: MainState, landscape: Boolean) {
-  val headsLabel = state.labels.first ?: stringResource(R.string.heads)
-  val tailsLabel = state.labels.second ?: stringResource(R.string.tails)
   Row(
     modifier =
       Modifier
         .fillMaxWidth()
         .padding(top = if (landscape) Dimen.medium else Dimen.large)
   ) {
-    Row(
-      modifier = Modifier.weight(1f),
-      horizontalArrangement = Arrangement.End
-    ) {
-      Text(
-        text = headsLabel,
-        modifier = Modifier.padding(end = Dimen.medium),
-        style = MaterialTheme.typography.titleLarge,
-        color = MaterialTheme.colorScheme.headsColor
-      )
-      Text(
-        text = state.headsCount.formatNumber(),
-        modifier = Modifier.padding(end = Dimen.medium),
-        style = MaterialTheme.typography.titleLarge,
-        color = MaterialTheme.colorScheme.headsColor
-      )
-    }
-    Row(
-      modifier = Modifier.weight(1f),
-      horizontalArrangement = Arrangement.Start
-    ) {
-      Text(
-        text = tailsLabel,
-        modifier = Modifier.padding(start = Dimen.medium, end = Dimen.medium),
-        style = MaterialTheme.typography.titleLarge,
-        color = MaterialTheme.colorScheme.tailsColor
-      )
-      Text(
-        text = state.tailsCount.formatNumber(),
-        style = MaterialTheme.typography.titleLarge,
-        color = MaterialTheme.colorScheme.tailsColor
-      )
-    }
+    FaceCount(Coin.Value.HEADS, state.labels, state.headsCount)
+    FaceCount(Coin.Value.TAILS, state.labels, state.tailsCount)
+  }
+}
+
+// one face's half of the stats row: heads is aligned to the middle from the left and tails from the
+// right, with the same gap on each side
+@Composable
+private fun RowScope.FaceCount(face: Coin.Value, labels: Pair<String?, String?>, count: Long) {
+  val heads = face == Coin.Value.HEADS
+  val color = face.faceColor()
+  Row(
+    modifier = Modifier.weight(1f),
+    horizontalArrangement = if (heads) Arrangement.End else Arrangement.Start
+  ) {
+    Text(
+      text = face.label(labels),
+      modifier = Modifier.padding(start = if (heads) 0.dp else Dimen.medium, end = Dimen.medium),
+      style = MaterialTheme.typography.titleLarge,
+      color = color
+    )
+    Text(
+      text = count.formatNumber(),
+      modifier = Modifier.padding(end = if (heads) Dimen.medium else 0.dp),
+      style = MaterialTheme.typography.titleLarge,
+      color = color
+    )
   }
 }
 

@@ -149,7 +149,7 @@ enabled — the dynamic color preference changed, so the activity has to be recr
 it consumes back to `finish()` and relaunch, and an enabled callback that reports no progress means
 the system draws no preview. There is no fragment pop to seek in that case, only an activity restart.
 
-**UI is fully migrated to Jetpack Compose.** Fragments create a `ComposeView` in `onCreateView` and render a `*Screen` composable (e.g., `MainFragment` → `MainScreen`, `SettingsFragment` → `SettingsScreen`). Each Compose screen follows a two-layer pattern: `*Screen(viewModel)` collects state, `*View(state, postAction)` is the pure composable (used by `@PreviewLightDark`). The Compose theme is in `ui/theme/` (`AppTheme`), which honors the dynamic-color preference on API 31+. The colors that mean something across screens are named once in `ui/theme/Color.kt`, as `ColorScheme` extensions: `headsColor` and `tailsColor` wherever a face is named, and `cardColor` for the fill of every card. Read them through those names rather than the Material role each maps to today, or one site can drift from the rest. The coin animation still uses `AndroidView` wrapping an `ImageView` with `DurationAnimationDrawable`.
+**UI is fully migrated to Jetpack Compose.** Fragments create a `ComposeView` in `onCreateView` and render a `*Screen` composable (e.g., `MainFragment` → `MainScreen`, `SettingsFragment` → `SettingsScreen`). Each Compose screen follows a two-layer pattern: `*Screen(viewModel)` collects state, `*View(state, postAction)` is the pure composable (used by `@PreviewLightDark`). The Compose theme is in `ui/theme/` (`AppTheme`), which honors the dynamic-color preference on API 31+. The colors that mean something across screens are named once in `ui/theme/Color.kt`, as `ColorScheme` extensions: `headsColor` and `tailsColor` wherever a face is named, and `cardColor` for the fill of every card. Read them through those names rather than the Material role each maps to today, or one site can drift from the rest; `Coin.Value.faceColor()` gives a face's color. A face's name, the user's custom label or else the default, likewise comes from one place, `Coin.Value.label()` in `ui/FaceLabel.kt`. The coin animation still uses `AndroidView` wrapping an `ImageView` with `DurationAnimationDrawable`.
 
 **The coin is never drawn larger than its artwork, 390dp.** The faces, shipped and custom alike,
 are 390px at mdpi, so a 390dp coin is already stretched 2× on an xhdpi tablet. Left to fill the
@@ -824,13 +824,16 @@ variant's partial-override design.
 
 `promo/` renders the Google Play promo video from the app's own artwork, using Node, Playwright and
 ffmpeg. It sits outside the Gradle build and CI. Read **[promo/README.md](promo/README.md)** before
-changing it. Three things in the app reach into it, and nothing fails when they drift:
+changing it. Four things in the app reach into it, and nothing fails when they drift:
 
 - It parses `CoinType.kt` with a regex that expects each entry on one line as
   `NAME("prefix", "Name", GROUP)`. Reshape that constructor and the video's coin wall silently
   loses coins.
 - Its phone screens are redrawn from the Compose layouts' dp values and color schemes, not
   recorded. A UI change reaches the video only when `sizzle.js` is updated to match.
+- Its flips are built by `flipFaces` and `flipFrames`, which repeat `AnimationHelper`'s
+  `Permutation.faces` and `animatedDrawable` in JavaScript. A change to how the app lays out a
+  flip's frames reaches the video only when those two are changed to match.
 - Its end card says "Free. No ads. No tracking. Open source." Adding an ad or analytics SDK, or
   the `INTERNET` permission, means re-checking that line.
 

@@ -171,7 +171,7 @@ flip_to() {
     die "flip_to needs counts more than one apart, not $heads and $tails"
   fi
   for _ in 1 2 3 4 5 6 7 8 9 10; do
-    seed "$@"; launch; shown '^\?$' "${L[diagnostics]}"
+    open_seeded "$@"
     ui tap '^\?$'
     ui wait "^($((heads + 1))|$((tails + 1)))\$"
     if ui find "^$landed\$" | grep -q .; then return; fi
@@ -188,6 +188,9 @@ launch() { adb shell am start -W -n "$activity" >/dev/null; }
 # waits for a screen, with the notification shade closed first: an open shade covers the app, and
 # would otherwise end up in the shot
 shown() { adb shell cmd statusbar collapse; ui wait "$@"; }
+
+# seeds the state with seed()'s arguments and opens the main screen on the placeholder
+open_seeded() { seed "$@"; launch; shown '^\?$' "${L[diagnostics]}"; }
 
 capture() {
   demo_state
@@ -225,7 +228,7 @@ for lang in $langs; do
   install "$debug_apk"
   adb shell cmd locale set-app-locales "$pkg" --locales "$lang" >/dev/null || die "could not set the side copy's language to $lang"
 
-  seed false 0 0 UNKNOWN 0; launch; shown '^\?$' "${L[diagnostics]}"; capture 1
+  open_seeded false 0 0 UNKNOWN 0; capture 1
   flip_to HEADS false 3 6 TAILS 1; shown "${L[heads]}" "${L[diagnostics]}"; capture 2
   ui tap "${L[settings]}"; shown "${L[coin_type]}"; capture 3
   ui tap "${L[coin_type]}"; shown "${L[favorites]}" '^Random Coin$'; capture 4

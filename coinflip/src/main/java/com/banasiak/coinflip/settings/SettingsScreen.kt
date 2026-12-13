@@ -61,10 +61,12 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
 import com.banasiak.coinflip.R
+import com.banasiak.coinflip.common.Coin
 import com.banasiak.coinflip.common.CoinType
 import com.banasiak.coinflip.common.CustomCoin
 import com.banasiak.coinflip.extensions.formatNumber
 import com.banasiak.coinflip.ui.TextInputDialog
+import com.banasiak.coinflip.ui.label
 import com.banasiak.coinflip.ui.rememberEditableValue
 import com.banasiak.coinflip.ui.theme.AppTheme
 import com.banasiak.coinflip.ui.theme.Dimen
@@ -177,6 +179,7 @@ fun SettingsView(
 
   val headsDefault = stringResource(R.string.heads)
   val tailsDefault = stringResource(R.string.tails)
+  val labels = state.customHeads to state.customTails
 
   AppTheme(dynamicColor = state.dynamic) {
     Scaffold(
@@ -218,7 +221,7 @@ fun SettingsView(
         // only by the result text, so this sits with the switch that turns it on
         PreferenceRow(
           title = stringResource(R.string.settings_item_custom_text_title),
-          summary = "${state.customHeads ?: headsDefault} / ${state.customTails ?: tailsDefault}",
+          summary = "${Coin.Value.HEADS.label(labels)} / ${Coin.Value.TAILS.label(labels)}",
           // dependency: text
           enabled = state.text,
           onClick = { openDialog = OpenDialog.CUSTOM_TEXT }
@@ -328,9 +331,9 @@ fun SettingsView(
           text =
             stringResource(
               R.string.settings_item_records_summary,
-              stringResource(R.string.streak_face, state.customHeads ?: headsDefault, state.headsRecord.formatNumber()) +
+              stringResource(R.string.streak_face, Coin.Value.HEADS.label(labels), state.headsRecord.formatNumber()) +
                 " $RECORD_SEPARATOR " +
-                stringResource(R.string.streak_face, state.customTails ?: tailsDefault, state.tailsRecord.formatNumber())
+                stringResource(R.string.streak_face, Coin.Value.TAILS.label(labels), state.tailsRecord.formatNumber())
             ),
           modifier = Modifier.padding(start = Dimen.medium, end = Dimen.medium, top = Dimen.xsmall),
           style = MaterialTheme.typography.bodyMedium,

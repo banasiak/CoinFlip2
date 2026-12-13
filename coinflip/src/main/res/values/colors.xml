@@ -52,4 +52,7 @@
   <color name="md_theme_dark_inverseOnSurface">#1C1B1F</color>
   <color name="md_theme_dark_inverseSurface">#E5E1E6</color>
   <color name="md_theme_dark_inversePrimary">#5455A9</color>
+
+  <!-- the launch splash's background: the light theme's here, the dark theme's in values-night -->
+  <color name="splash_background">@color/md_theme_light_background</color>
 </resources>

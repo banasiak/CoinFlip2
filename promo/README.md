@@ -4,10 +4,12 @@ The Google Play promo video, rendered from the app's own artwork rather than edi
 coin faces come straight out of `coinflip/src/main/res/drawable`, the catalog is read out of
 `CoinType.kt`, and the flip is the frame sequence `AnimationHelper` builds, one to each video frame
 at 60 fps. That is the rate a phone shows them at, one 16.7 ms vsync apiece rather than the 20 ms
-the drawable declares, so the video's flip runs at the app's speed. Change the catalog or the
-artwork and a re-render picks it up. The one coin never shown is
-Claude Code, an easter egg rather than a real coin (`OFF_WALL` in `sizzle.js`). The catalog count
-still includes it, so the number on screen matches what the app ships.
+the drawable declares, so the video's flip runs at the app's speed. `sizzle.js` builds the sequence
+the same way the app does (`flipFaces` and `flipFrames`, after `Permutation.faces` and
+`animatedDrawable`), so a change to one needs the same change in the other. Change the catalog or
+the artwork and a re-render picks it up. The one coin never shown is Claude Code, an easter egg
+rather than a real coin (`OFF_WALL` in `sizzle.js`). The catalog count still includes it, so the
+number on screen matches what the app ships.
 
 The logo is `logo.png`, the app icon's foreground, and the coin the phone's main screen opens on is
 `placeholder.png`, the icon's coin alone. `store/scripts/icon.py` writes both along with the icon
