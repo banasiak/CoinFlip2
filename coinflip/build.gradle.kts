@@ -18,8 +18,8 @@ android {
     applicationId = "com.banasiak.coinflip"
     minSdk = 26
     targetSdk = 37
-    versionCode = 82
-    versionName = "2026/11"
+    versionCode = 83
+    versionName = "2026/12"
     // the About sheet's icon draws the launcher's DEBUG band when this is set. side-copy.init.gradle
     // clears it, so the store screenshots taken from a debug build show the release's icon
     buildConfigField("boolean", "DEBUG_BADGE", "false")
