@@ -1,93 +1,106 @@
 <?xml version="1.0" encoding="utf-8"?>
 <release_notes>
   <en-US>
-A better fit for landscape and tablets.
+A new look, from the icon in.
 
-• LANDSCAPE: the buttons move from the bottom to the side, giving the coin more room
-• TABLETS: larger text, and a sharp coin that no longer changes size
+• NEW ICON: a gold coin with a question mark, which the app now opens on
+• FIRST FLIP: the coin you tapped on your home screen becomes the coin you flip
+• CURRENT STREAK: a run still going shows under the counts when you open the app
   </en-US>
 
   <de-DE>
-Besser im Querformat und auf Tablets.
+Ein neuer Look, angefangen beim Symbol.
 
-• QUERFORMAT: Die Schaltflächen wandern von unten an die Seite, die Münze bekommt mehr Platz
-• TABLETS: Größere Schrift und eine scharfe Münze, die ihre Größe nicht mehr ändert
+• NEUES SYMBOL: eine goldene Münze mit Fragezeichen, mit der die App jetzt startet
+• ERSTER WURF: Die Münze, die du auf dem Startbildschirm antippst, wird zur Münze, die du wirfst
+• AKTUELLE SERIE: Eine laufende Serie steht beim Öffnen der App unter den Zählern
   </de-DE>
 
   <es-ES>
-Mejor en horizontal y en tablets.
+Un nuevo aspecto, empezando por el icono.
 
-• HORIZONTAL: los botones pasan de abajo a un lateral y la moneda gana espacio
-• TABLETS: texto más grande y una moneda nítida que ya no cambia de tamaño
+• NUEVO ICONO: una moneda dorada con un signo de interrogación, con la que ahora se abre la app
+• PRIMER LANZAMIENTO: la moneda que tocas en la pantalla de inicio se convierte en la moneda que lanzas
+• RACHA ACTUAL: si tienes una racha en curso, aparece bajo los contadores al abrir la app
   </es-ES>
 
   <fr-FR>
-Mieux en mode paysage et sur tablette.
+Un nouveau look, à commencer par l'icône.
 
-• PAYSAGE : les boutons passent du bas vers le côté, pour laisser plus de place à la pièce
-• TABLETTES : texte plus grand et une pièce nette qui ne change plus de taille
+• NOUVELLE ICÔNE : une pièce dorée avec un point d'interrogation, sur laquelle l'appli s'ouvre désormais
+• PREMIER LANCER : la pièce que vous touchez sur l'écran d'accueil devient la pièce que vous lancez
+• SÉRIE EN COURS : une série toujours en cours s'affiche sous les compteurs à l'ouverture de l'appli
   </fr-FR>
 
   <hi-IN>
-लैंडस्केप और टैबलेट पर पहले से बेहतर।
+नया रूप, आइकन से शुरू।
 
-• लैंडस्केप: बटन नीचे से हटकर किनारे पर आ जाते हैं, जिससे सिक्के को ज़्यादा जगह मिलती है
-• टैबलेट: बड़ा टेक्स्ट, और साफ़ दिखने वाला सिक्का जिसका आकार अब नहीं बदलता
+• नया आइकन: प्रश्नचिह्न वाला सुनहरा सिक्का, जिस पर अब ऐप खुलता है
+• पहला उछाल: होम स्क्रीन पर आप जिस सिक्के को टैप करते हैं, वही सिक्का आप उछालते हैं
+• मौजूदा सिलसिला: अगर आपका सिलसिला जारी है, तो ऐप खोलने पर वह गिनती के नीचे दिखता है
   </hi-IN>
 
   <it-IT>
-Meglio in orizzontale e sui tablet.
+Un nuovo look, a partire dall'icona.
 
-• ORIZZONTALE: i pulsanti passano dal basso al lato, lasciando più spazio alla moneta
-• TABLET: testo più grande e una moneta nitida che non cambia più dimensione
+• NUOVA ICONA: una moneta d'oro con un punto interrogativo, su cui ora si apre l'app
+• PRIMO LANCIO: la moneta che tocchi nella schermata Home diventa la moneta che lanci
+• SERIE ATTUALE: una serie ancora in corso compare sotto i conteggi quando apri l'app
   </it-IT>
 
   <ja-JP>
-横向きとタブレットで、より見やすく。
+アイコンから新しいデザインに。
 
-• 横向き：ボタンが画面下から横に移動し、コインのスペースが広がりました
-• タブレット：文字が大きくなり、コインは大きさが変わらず、くっきり表示されます
+• 新しいアイコン：はてなマークの金色のコイン。アプリはこのコインで開きます
+• 最初のコイントス：ホーム画面でタップしたコインが、そのまま投げるコインになります
+• 現在の連続記録：続いている連続記録が、アプリを開くとカウントの下に表示されます
   </ja-JP>
 
   <ko-KR>
-가로 모드와 태블릿에서 더 보기 좋아졌습니다.
+아이콘부터 새로워진 모습.
 
-• 가로 모드: 버튼이 아래에서 옆으로 옮겨져 동전이 더 넓은 공간을 씁니다
-• 태블릿: 글자가 더 커지고, 동전은 크기가 바뀌지 않고 선명하게 보입니다
+• 새 아이콘: 물음표가 있는 금색 동전으로, 이제 앱이 이 동전으로 열립니다
+• 첫 던지기: 홈 화면에서 탭한 동전이 그대로 던지는 동전이 됩니다
+• 현재 연속 기록: 이어지고 있는 연속 기록이 앱을 열면 횟수 아래에 표시됩니다
   </ko-KR>
 
   <pl-PL>
-Lepiej w poziomie i na tabletach.
+Nowy wygląd, zaczynając od ikony.
 
-• POZIOMO: przyciski przenoszą się z dołu na bok, więc moneta ma więcej miejsca
-• TABLETY: większy tekst i ostra moneta, która nie zmienia już rozmiaru
+• NOWA IKONA: złota moneta ze znakiem zapytania, od której teraz otwiera się aplikacja
+• PIERWSZY RZUT: moneta, którą dotykasz na ekranie głównym, staje się monetą, którą rzucasz
+• OBECNA SERIA: trwająca seria pojawia się pod licznikami po otwarciu aplikacji
   </pl-PL>
 
   <pt-BR>
-Melhor no modo paisagem e em tablets.
+Um visual novo, a começar pelo ícone.
 
-• PAISAGEM: os botões saem da parte de baixo e vão para a lateral, dando mais espaço à moeda
-• TABLETS: texto maior e uma moeda nítida que não muda mais de tamanho
+• NOVO ÍCONE: uma moeda dourada com um ponto de interrogação, com a qual o app agora abre
+• PRIMEIRO LANCE: a moeda que você toca na tela inicial vira a moeda que você joga
+• SEQUÊNCIA ATUAL: uma sequência ainda em andamento aparece abaixo das contagens quando você abre o app
   </pt-BR>
 
   <th>
-ดีขึ้นในแนวนอนและบนแท็บเล็ต
+โฉมใหม่ เริ่มตั้งแต่ไอคอน
 
-• แนวนอน: ปุ่มย้ายจากด้านล่างไปอยู่ด้านข้าง เหรียญจึงมีพื้นที่มากขึ้น
-• แท็บเล็ต: ตัวอักษรใหญ่ขึ้น และเหรียญคมชัดที่ไม่เปลี่ยนขนาดอีกต่อไป
+• ไอคอนใหม่: เหรียญทองที่มีเครื่องหมายคำถาม ซึ่งตอนนี้แอปจะเปิดขึ้นมาที่เหรียญนี้
+• การโยนครั้งแรก: เหรียญที่คุณแตะบนหน้าจอหลักจะกลายเป็นเหรียญที่คุณโยน
+• ผลต่อเนื่องปัจจุบัน: ผลต่อเนื่องที่ยังไม่ขาดจะแสดงใต้จำนวนครั้งเมื่อคุณเปิดแอป
   </th>
 
   <tr-TR>
-Yatay modda ve tabletlerde daha iyi.
+İkondan başlayarak yeni bir görünüm.
 
-• YATAY: Düğmeler alttan yana taşınır, paraya daha fazla yer kalır
-• TABLETLER: Daha büyük yazı ve artık boyutu değişmeyen keskin bir para
+• YENİ İKON: Uygulamanın artık açıldığı, soru işaretli altın bir para
+• İLK ATIŞ: Ana ekranda dokunduğunuz para, attığınız paraya dönüşür
+• GÜNCEL SERİ: Devam eden bir seri, uygulamayı açtığınızda sayıların altında görünür
   </tr-TR>
 
   <zh-CN>
-横屏和平板上更好用。
+新面貌，从图标开始。
 
-• 横屏：按钮从底部移到侧边，硬币有了更大的空间
-• 平板：文字更大，硬币清晰且不再忽大忽小
+• 新图标：一枚带问号的金色硬币，应用现在打开时就显示它
+• 第一次抛：你在主屏幕上点按的硬币，就是你要抛的硬币
+• 当前连续记录：仍在继续的连续记录，会在打开应用时显示在计数下方
   </zh-CN>
 </release_notes>
