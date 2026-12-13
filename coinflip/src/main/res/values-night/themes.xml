@@ -28,12 +28,4 @@
     <item name="colorSurfaceInverse">@color/md_theme_dark_inverseSurface</item>
     <item name="colorPrimaryInverse">@color/md_theme_dark_inversePrimary</item>
   </style>
-
-  <!-- the launch theme: the system splash shows the icon's coin until AppActivity hands it
-       to the main screen's placeholder, then the activity runs in AppTheme -->
-  <style name="Theme.CoinFlip.Starting" parent="Theme.SplashScreen">
-    <item name="windowSplashScreenBackground">@color/md_theme_dark_background</item>
-    <item name="windowSplashScreenAnimatedIcon">@drawable/ic_launcher_foreground</item>
-    <item name="postSplashScreenTheme">@style/AppTheme</item>
-  </style>
 </resources>

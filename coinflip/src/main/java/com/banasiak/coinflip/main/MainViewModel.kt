@@ -138,11 +138,8 @@ class MainViewModel @Inject constructor(
         drawnCoin = identity,
         result = result,
         resultVisible = settings.textEnabled && result.value != Coin.Value.UNKNOWN,
-        headsCount = stats.count(Coin.Value.HEADS),
-        tailsCount = stats.count(Coin.Value.TAILS),
-        streakCount = if (result.value == Coin.Value.UNKNOWN) 0 else stats.streak,
         standingStreak = if (placeholder) stats.streak else 0
-      )
+      ).withCounts(stats, streak = if (result.value == Coin.Value.UNKNOWN) 0 else stats.streak)
   }
 
   private fun onPause() {
@@ -231,11 +228,8 @@ class MainViewModel @Inject constructor(
     state =
       state.copy(
         resultVisible = settings.textEnabled,
-        shakeEnabled = settings.shakeEnabled && !state.paused,
-        headsCount = state.stats.count(Coin.Value.HEADS),
-        tailsCount = state.stats.count(Coin.Value.TAILS),
-        streakCount = state.stats.streak
-      )
+        shakeEnabled = settings.shakeEnabled && !state.paused
+      ).withCounts(state.stats)
 
     // ask for free internet points every 100 flips
     if (landing == Landing.HUNDREDTH) {
@@ -289,10 +283,7 @@ class MainViewModel @Inject constructor(
     state =
       state.copy(
         stats = stats,
-        headsCount = stats.count(Coin.Value.HEADS),
-        tailsCount = stats.count(Coin.Value.TAILS),
-        streakCount = stats.streak,
         standingStreak = 0
-      )
+      ).withCounts(stats)
   }
 }

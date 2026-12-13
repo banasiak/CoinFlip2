@@ -44,6 +44,13 @@ data class MainState(
 ) : Parcelable {
   /** Whether a run of [count] is drawn, as `×n` on the result line or in Current Streak. */
   fun drawsRun(count: Long): Boolean = streakVisible && count >= MIN_DRAWN_STREAK
+
+  /**
+   * This state with the counts on screen caught up to [stats], and the run on the result line at
+   * [streak]. They lag [stats] while a flip is in the air, so they don't give the result away.
+   */
+  fun withCounts(stats: Stats, streak: Long = stats.streak): MainState =
+    copy(headsCount = stats.count(Coin.Value.HEADS), tailsCount = stats.count(Coin.Value.TAILS), streakCount = streak)
 }
 
 sealed class MainAction {

@@ -56,18 +56,36 @@ function rng(seed) {
 // the flip itself, frame for frame as AnimationHelper builds it: a4..a1 are the heads face squashed
 // to 4/4..1/4 of its width, b4..b1 the tails face, u4..u1 the placeholder, e the edge
 
-const TURN_A = [['a', 4], ['a', 3], ['a', 2], ['a', 1], ['e', 0], ['b', 1], ['b', 2], ['b', 3], ['b', 4], ['b', 3], ['b', 2], ['b', 1], ['e', 0], ['a', 1], ['a', 2], ['a', 3]];
-const TURN_B = TURN_A.map(([s, k]) => [s === 'a' ? 'b' : s === 'b' ? 'a' : 'e', k]);
+// the faces a flip shows in turn, as Permutation.faces lists them: the start, then half turns that
+// alternate so the last lands, five for a change of face and six for the same face again
+function flipFaces(start, landing) {
+  const other = landing === 'a' ? 'b' : 'a';
+  const halfTurns = start === landing ? 6 : 5;
+  return [start, ...Array.from({ length: halfTurns }, (_, i) => ((halfTurns - i - 1) % 2 === 0 ? landing : other))];
+}
+
+// as animatedDrawable lays them out: each half turn narrows one face to the edge and widens the next
+// to just short of full, and the last face lands at full width
+function flipFrames(faces) {
+  const frames = [];
+  for (let i = 0; i + 1 < faces.length; i++) {
+    for (const k of [4, 3, 2, 1]) frames.push([faces[i], k]);
+    frames.push(['e', 0]);
+    for (const k of [1, 2, 3]) frames.push([faces[i + 1], k]);
+  }
+  frames.push([faces[faces.length - 1], 4]);
+  return frames;
+}
+
+// the first flip turns away from the placeholder, u, which shows for its first half turn only
 const SEQ = {
-  HH: [...TURN_A, ...TURN_A, ...TURN_A, ['a', 4]],
-  HT: [...TURN_A, ...TURN_A, ...TURN_A.slice(0, 9)],
-  TH: [...TURN_B, ...TURN_B, ...TURN_B.slice(0, 9)],
-  TT: [...TURN_B, ...TURN_B, ...TURN_B, ['b', 4]],
+  HH: flipFrames(flipFaces('a', 'a')),
+  HT: flipFrames(flipFaces('a', 'b')),
+  TH: flipFrames(flipFaces('b', 'a')),
+  TT: flipFrames(flipFaces('b', 'b')),
+  UH: flipFrames(flipFaces('u', 'a')),
+  UT: flipFrames(flipFaces('u', 'b')),
 };
-// the first flip turns away from the placeholder: a change of face, with the placeholder showing for
-// its first half turn only
-SEQ.UH = SEQ.TH.map((f, i) => (i < 4 ? ['u', f[1]] : f));
-SEQ.UT = SEQ.HT.map((f, i) => (i < 4 ? ['u', f[1]] : f));
 
 // a flip is scheduled by the moment it lands: the app plays the landing sound and reveals the
 // result four frames before the animation ends (MainViewModel.flipCoin)
