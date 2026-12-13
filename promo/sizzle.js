@@ -209,7 +209,7 @@ async function setup() {
   IMG.taco = makePhoto('taco');
   CUSTOM = makeCustomCoin();
   buildWall();
-  return { fps: FPS, duration: DURATION, cues: CUES, marks: MARKS };
+  return { fps: FPS, duration: DURATION, cues: CUES, marks: MARKS, thumbnail: THUMBNAIL_AT };
 }
 
 // the "photos" the custom coin is made from: a slice on a gingham tablecloth, a taco on tiles
@@ -1289,6 +1289,9 @@ function chip(c, t) {
 // 9. end card
 cue(END, 'wipe');
 cue(END, 'final');
+
+// the YouTube thumbnail is the end card once its tagline has settled
+const THUMBNAIL_AT = END + 1.5;
 
 function sceneEnd(t) {
   ctx.save();
