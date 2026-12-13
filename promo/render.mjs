@@ -1,8 +1,9 @@
 // Renders sizzle.html to out/sizzle.mp4, one capture per frame, with a soundtrack synthesized
 // from the cues the page schedules.
 //
-//   node render.mjs                  the whole video, drawn by one worker per core
+//   node render.mjs                  the whole video, drawn by one worker per core, and its thumbnail
 //   node render.mjs --jobs 2         ...or by this many
+//   node render.mjs --thumbnail      the YouTube thumbnail alone, as out/thumbnail.png
 //   node render.mjs --still 2.5,12.8 single frames, as out/still-<t>.png
 //   node render.mjs --audio          the soundtrack alone, and its buses, as out/stem-*.wav
 //
@@ -119,6 +120,18 @@ async function openPage(browser, port) {
   return { meta, frame };
 }
 
+// YouTube's thumbnail size is 1280x720, so the 1920x1080 frame is scaled down by ffmpeg
+function writeThumbnail(png) {
+  const args = ['-y', '-loglevel', 'error', '-f', 'png_pipe', '-i', '-', '-vf', 'scale=1280:720:flags=lanczos', path.join(out, 'thumbnail.png')];
+  const ffmpeg = spawn(process.env.FFMPEG ?? 'ffmpeg', args, { stdio: ['pipe', 'inherit', 'inherit'] });
+  const done = new Promise((resolve, reject) => {
+    ffmpeg.on('error', reject);
+    ffmpeg.on('close', (code) => (code ? reject(new Error(`ffmpeg exited with ${code}`)) : resolve()));
+  });
+  ffmpeg.stdin.end(png);
+  return done;
+}
+
 function option(argv, name) {
   const i = argv.indexOf(name);
   return i >= 0 ? argv[i + 1] : null;
@@ -149,6 +162,13 @@ async function main() {
       for (const [name, data] of Object.entries(parts)) fs.writeFileSync(path.join(out, `stem-${name}.wav`), data);
       return;
     }
+
+    await writeThumbnail(await first.frame(meta.thumbnail));
+    if (argv.includes('--thumbnail')) {
+      console.log('wrote out/thumbnail.png');
+      return;
+    }
+
     fs.writeFileSync(wav, synthesize(meta.cues, meta.duration, meta.marks));
 
     const frames = Math.round(meta.duration * meta.fps);

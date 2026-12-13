@@ -19,8 +19,9 @@ itself. Rerun that script, not anything here, to change them. A flip from the pl
 ```bash
 cd promo
 npm ci --ignore-scripts
-FFMPEG=/path/to/ffmpeg node render.mjs        # out/sizzle.mp4, 1920x1080 at 60 fps
+FFMPEG=/path/to/ffmpeg node render.mjs        # out/sizzle.mp4, 1920x1080 at 60 fps, and out/thumbnail.png
 node render.mjs --jobs 2                      # the same with 2 workers (default: one per core)
+node render.mjs --thumbnail                   # the YouTube thumbnail alone, 1280x720
 node render.mjs --still 2.5,12.8              # single frames, as out/still-<t>.png
 node render.mjs --audio                       # the soundtrack alone, and its buses, as out/stem-*.wav
 FFMPEG=/path/to/ffmpeg node sounds.mjs         # the app's sound effects, into coinflip/src/main/res/raw
@@ -136,5 +137,6 @@ is committed.
 ## Publishing
 
 Google Play takes the video as a YouTube URL, not a file: upload `out/sizzle.mp4` to YouTube as a
-public or unlisted video with ads off and no age restriction, then paste its URL into the Video
-field of the app's main store listing in Play Console.
+public or unlisted video with ads off and no age restriction, with `out/thumbnail.png` as its
+thumbnail. Then paste its URL into the Video field of the app's main store listing in Play Console.
+The thumbnail is the end card at `THUMBNAIL_AT`, scaled to YouTube's 1280x720.
